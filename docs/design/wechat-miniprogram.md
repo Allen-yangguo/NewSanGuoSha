@@ -245,8 +245,23 @@ miniprogram/
 | 微信登录 | ✅ | `server/auth/wx.ts`（真实 `jscode2session` + 未配 Key 时 mock）、`server/auth/wxRoutes.ts`（`POST /api/wx/login`、`GET /api/wx/config`） |
 | 用户表 | ✅ | `users` 增 `wx_openid` / `wx_unionid` / `avatar` / `login_type`，旧数据自动补 `login_type` |
 | 小程序骨架 | ✅ | `miniprogram/`（index 大厅 / battle 对局 / record 排行榜 + game-card 组件 + wx-socket 客户端） |
-| 端到端验证 | ✅ | `npm run test:wx`：登录 → 鉴权 → 入座 → 开局 → 出牌 → 断线重连，23 项全通过 |
+| 端到端验证 | ✅ | `npm run test:wx`：地址解析 9 项 + 登录 → 鉴权 → 入座 → 开局 → 出牌 → 断线重连 24 项，全通过 |
+| 服务器地址运行时可切 | ✅ | `miniprogram/utils/config.js` 读 storage，大厅底部可改地址；`http/https/ws/wss` 与局域网 IP 自动识别；`npm run lan` 打印本机局域网地址 |
+| 联机地址适配 | ✅ | 内测走局域网 IP（微信官方豁免，无需备案、无需开调试）；线上填已备案域名自动切 wss |
+| token 传输 | ✅ | 小程序端改为 `Authorization: Bearer` header，不再拼在 URL；服务端 header/query 双兼容 |
 | 引擎复用 | ⏳ M2 | `npm run sync:core` 已就绪（TS → CommonJS 到 `miniprogram/core`），尚未接单机模式 |
 | 体验版上传 | ⏳ | 需要 AppID 与开发者工具 |
+
+### 12.1 联机地址的三种形态
+
+微信对小程序网络有硬性限制：域名必须 https/wss 且已 ICP 备案，不能填 IP 或 localhost；但**局域网 IP 自基础库 2.4.0 起被豁免**。据此确定三档：
+
+| 形态 | 地址 | 适用 | 门槛 |
+|---|---|---|---|
+| 本机调试 | `127.0.0.1:3000` | 开发者工具 | 勾「不校验合法域名」 |
+| 局域网内测 | `192.168.x.x:3000` | 真机 / 体验版，同一 Wi-Fi | 无（官方豁免，不必开调试） |
+| 线上 | `game.example.com` | 体验版对任意用户、正式版 | ICP 备案 + 后台配 socket 合法域名 + 证书 |
+
+补充两点易踩的坑：`zeabur.app` 这类默认二级域名未备案，填不进小程序后台；把已备案域名 CNAME 到境外节点会导致备案与实际接入不一致，存在被注销风险。免备案的正路是微信云托管（`connectContainer` 支持 WebSocket，官方文档明确无需配置通讯域名）。
 
 实施中发现并顺手修正的两处文档错误：初始血量实为 **8 / 上限 12**（README 原写 6/10）；引擎测试项数随随机牌序在 90~92 浮动（原写死 92）。

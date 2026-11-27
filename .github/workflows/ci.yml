@@ -44,6 +44,9 @@ jobs:
       - name: v4.3 机制回归（73 项）
         run: npm run test:v43
 
+      - name: 小程序服务器地址解析（9 项）
+        run: npm run test:wxconfig
+
       - name: 安装前端依赖
         run: npm ci
         working-directory: client

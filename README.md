@@ -456,15 +456,35 @@ PORT=10000 NODE_ENV=development ADMIN_TOKEN=admin123 npm run start:server
 | `server/transport/` | 双通道传输层：`wsGateway.ts` 原生 WS + socket.io 共用同一份业务处理器 |
 | `server/auth/wx.ts` | `code2Session`：配置 `WX_APP_ID`/`WX_APP_SECRET` 走真实微信登录，未配置则 mock |
 | `test/wx-ws-smoke.js` | 小程序通道端到端冒烟（登录 → 入座 → 开局 → 出牌 → 重连） |
+| `test/wx-config.js` | 服务器地址解析单测（局域网/域名/协议自适应） |
 | `docs/design/wechat-miniprogram.md` | 设计方案与合规前置说明 |
 
 本地联调：
 
 ```bash
-npm run start:server                 # 起服务端（默认 3000）
-npm run test:wx                      # 小程序通道冒烟测试（自动起 3199 端口）
+npm run start:server                 # 起服务端（默认监听 0.0.0.0:3000）
+npm run test:wx                      # 地址解析单测 + 通道冒烟（自动起 3199 端口）
 # 微信开发者工具导入仓库根目录 → 勾选「不校验合法域名」→ 编译
 ```
+
+### 真机 / 体验版联机
+
+小程序只允许 https/wss + **已备案域名**，但**局域网 IP 是官方豁免项**（基础库 2.4.0 起），所以内测不必先备案：
+
+```bash
+npm run lan          # 打印本机局域网地址，例如 192.168.1.5:3000
+npm run start:lan    # 打印地址并启动服务端（监听 0.0.0.0）
+```
+
+手机与电脑连同一 Wi-Fi，在小程序大厅底部点「修改」，填入 `192.168.1.5:3000` 即可，无需打开调试模式。
+
+| 场景 | 地址怎么写 | 实际使用 |
+|---|---|---|
+| 开发者工具 | `127.0.0.1:3000` | `http://127.0.0.1:3000` + `ws://127.0.0.1:3000/ws` |
+| 真机 / 体验版内测 | `192.168.1.5:3000` | 自动用 http/ws，微信允许局域网直连 |
+| 线上部署 | `game.example.com` 或 `https://game.example.com` | 自动用 https/wss，域名需备案并在后台配置 socket 合法域名 |
+
+地址存在本地 storage，按「修改」可随时切换，**改地址不用重新上传体验版**；长按地址条恢复默认。token 通过 `Authorization` header 传给 `/ws`，不拼在 URL 上。
 
 登录接口：`POST /api/wx/login { code }`，返回与手机号登录同一套 JWT，战绩互通。
 

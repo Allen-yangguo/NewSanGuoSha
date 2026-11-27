@@ -55,8 +55,10 @@ async function waitForServer(timeoutMs = 40000) {
 
 /** 极简 WS 客户端：emit 带 ack，on 收推送 */
 class WxClient {
-  constructor(token) {
+  constructor(token, opts) {
     this.token = token;
+    /** true = 走 Authorization header（小程序端实际用法）；false = 走 ?token= 查询串 */
+    this.useHeader = !!(opts && opts.useHeader);
     this.ackId = 1;
     this.pending = new Map();
     this.handlers = new Map();
@@ -65,8 +67,10 @@ class WxClient {
 
   connect() {
     return new Promise((resolve, reject) => {
-      const url = this.token ? `${WS_BASE}?token=${encodeURIComponent(this.token)}` : WS_BASE;
-      this.ws = new WebSocket(url);
+      const byQuery = this.token && !this.useHeader;
+      const url = byQuery ? `${WS_BASE}?token=${encodeURIComponent(this.token)}` : WS_BASE;
+      const options = this.useHeader && this.token ? { headers: { Authorization: `Bearer ${this.token}` } } : undefined;
+      this.ws = new WebSocket(url, options);
       const timer = setTimeout(() => reject(new Error('WS 连接超时')), 6000);
       this.ws.on('open', () => {
         clearTimeout(timer);
@@ -215,6 +219,18 @@ async function main() {
     await ca.connect();
     await cb.connect();
     check('携带 token 握手成功', ca.ws.readyState === WebSocket.OPEN && cb.ws.readyState === WebSocket.OPEN);
+
+    // 小程序端把 token 放在 header 里（不再拼 URL），这条覆盖该路径
+    let headerOk = false;
+    try {
+      const ch = new WxClient(a1.token, { useHeader: true });
+      await ch.connect();
+      headerOk = ch.ws.readyState === WebSocket.OPEN;
+      await ch.close();
+    } catch {
+      headerOk = false;
+    }
+    check('Authorization header 鉴权可用', headerOk);
 
     console.log('\n=== 3. 大厅与入座 ===');
     const list1 = await ca.emit('getTableList');
