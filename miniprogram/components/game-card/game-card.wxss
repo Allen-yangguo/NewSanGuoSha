@@ -1,0 +1,66 @@
+.card {
+  width: 168rpx;
+  height: 236rpx;
+  margin-right: 16rpx;
+  padding: 14rpx;
+  border-radius: 14rpx;
+  border: 2rpx solid #4a3b28;
+  background: linear-gradient(180deg, #33281b, #241c14);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex-shrink: 0;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.card.selected {
+  border-color: var(--gold);
+  transform: translateY(-16rpx);
+  box-shadow: 0 8rpx 24rpx rgba(216, 178, 106, 0.28);
+}
+
+.card.general {
+  background: linear-gradient(180deg, #3d2a1c, #241a12);
+}
+
+.card.armor {
+  background: linear-gradient(180deg, #25313a, #1a2228);
+}
+
+.card.ultimate {
+  background: linear-gradient(180deg, #3e1f1c, #251312);
+  border-color: #7a3a32;
+}
+
+.card-head {
+  align-items: flex-start;
+}
+
+.card-name {
+  font-size: 26rpx;
+  color: var(--text);
+  line-height: 1.3;
+  max-width: 110rpx;
+}
+
+.card-cost {
+  font-size: 20rpx;
+  color: #7fb0e0;
+}
+
+.card-value {
+  text-align: center;
+  font-size: 44rpx;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.card-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.card-cat {
+  font-size: 20rpx;
+  color: var(--text-dim);
+}

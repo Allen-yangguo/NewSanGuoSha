@@ -1,0 +1,10 @@
+<view class="card {{selected ? 'selected' : ''}} {{card.category}}">
+  <view class="card-head row between">
+    <text class="card-name">{{card.name}}</text>
+    <text class="card-cost" wx:if="{{card.cost}}">耗{{card.cost}}</text>
+  </view>
+  <view class="card-value">{{card.value || '—'}}</view>
+  <view class="card-foot">
+    <text class="card-cat">{{card.categoryText || card.category}}</text>
+  </view>
+</view>

@@ -1,0 +1,68 @@
+<view class="page">
+  <view class="topbar row between">
+    <text class="room">桌 {{tableId}} · 第 {{roundCount}} 回合</text>
+    <text class="deck">牌库 {{deckCount}}</text>
+    <text class="conn {{connected ? 'on' : 'off'}}">{{connected ? '已连接' : '重连中'}}</text>
+  </view>
+
+  <!-- 对手 -->
+  <view class="panel fighter" wx:if="{{opp}}">
+    <view class="row between">
+      <text class="fighter-name">{{opp.name || '对手'}}</text>
+      <text class="hand-count">手牌 {{opp.handCount}}</text>
+    </view>
+    <view class="stats">
+      <text class="stat hp">血 {{opp.hp}}/{{opp.hpMax}}</text>
+      <text class="stat qi">气 {{opp.qi}}</text>
+    </view>
+  </view>
+
+  <!-- 中央状态 -->
+  <view class="center-state">
+    <text wx:if="{{gameOver}}" class="state-text over">{{winnerText || '对局结束'}}</text>
+    <text wx:elif="{{waiting}}" class="state-text">等待双方准备…</text>
+    <text wx:elif="{{defenseNeeded}}" class="state-text warn">你被攻击，请出防具</text>
+    <text wx:elif="{{myTurn}}" class="state-text active">轮到你出牌</text>
+    <text wx:else class="state-text">等待对手出牌…</text>
+  </view>
+
+  <!-- 日志 -->
+  <view class="panel logs">
+    <text class="log-line" wx:for="{{logs}}" wx:key="*this">{{item}}</text>
+    <text class="muted log-line" wx:if="{{!logs.length}}">暂无战报</text>
+  </view>
+
+  <!-- 我方 -->
+  <view class="panel fighter mine" wx:if="{{you}}">
+    <view class="row between">
+      <text class="fighter-name">{{you.name || '我'}}</text>
+      <text class="hand-count">手牌 {{you.handCount}}</text>
+    </view>
+    <view class="stats">
+      <text class="stat hp">血 {{you.hp}}/{{you.hpMax}}</text>
+      <text class="stat qi">气 {{you.qi}}</text>
+    </view>
+  </view>
+
+  <!-- 手牌 -->
+  <scroll-view class="hand" scroll-x enable-flex>
+    <view class="hand-inner">
+      <game-card
+        wx:for="{{handCards}}"
+        wx:key="uid"
+        card="{{item}}"
+        selected="{{selectedUid === item.uid}}"
+        data-uid="{{item.uid}}"
+        bind:tap="onSelectCard"
+      />
+    </view>
+  </scroll-view>
+
+  <!-- 操作区 -->
+  <view class="actions row between">
+    <button class="btn btn-sm" bindtap="onLeave">离开</button>
+    <button class="btn btn-sm primary" wx:if="{{waiting && !ready}}" bindtap="onReady">准备</button>
+    <text class="muted" wx:if="{{waiting && ready}}">已准备，等待对手</text>
+    <button class="btn btn-sm primary" wx:if="{{!waiting}}" bindtap="onPlay" disabled="{{!selectedUid}}">出牌</button>
+  </view>
+</view>

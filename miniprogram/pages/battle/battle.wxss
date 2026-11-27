@@ -1,0 +1,122 @@
+.page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding: 20rpx 20rpx 40rpx;
+}
+
+.topbar {
+  font-size: 24rpx;
+  color: var(--text-dim);
+  padding: 8rpx 4rpx 16rpx;
+}
+
+.room {
+  color: var(--gold);
+}
+
+.conn.on {
+  color: var(--green);
+}
+
+.conn.off {
+  color: var(--red);
+}
+
+.fighter {
+  padding: 16rpx 20rpx;
+}
+
+.fighter.mine {
+  border-color: var(--gold-dim);
+}
+
+.fighter-name {
+  font-size: 30rpx;
+  color: var(--text);
+}
+
+.hand-count {
+  font-size: 24rpx;
+  color: var(--text-dim);
+}
+
+.stats {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 10rpx;
+}
+
+.stat {
+  font-size: 26rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  border: 2rpx solid #3b2f20;
+}
+
+.stat.hp {
+  color: #e07c74;
+}
+
+.stat.qi {
+  color: #7fb0e0;
+}
+
+.center-state {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120rpx;
+  padding: 16rpx 0;
+}
+
+.state-text {
+  font-size: 28rpx;
+  color: var(--text-dim);
+  letter-spacing: 2rpx;
+}
+
+.state-text.active {
+  color: var(--gold);
+  font-size: 32rpx;
+}
+
+.state-text.warn {
+  color: #e0a04a;
+}
+
+.state-text.over {
+  color: var(--gold);
+  font-size: 40rpx;
+  font-weight: 700;
+}
+
+.logs {
+  max-height: 200rpx;
+  overflow: hidden;
+  padding: 16rpx 20rpx;
+  margin-bottom: 16rpx;
+}
+
+.log-line {
+  display: block;
+  font-size: 24rpx;
+  color: var(--text-dim);
+  line-height: 1.8;
+}
+
+.hand {
+  width: 100%;
+  margin: 16rpx 0;
+}
+
+.hand-inner {
+  display: flex;
+  padding: 4rpx;
+}
+
+.actions {
+  padding: 8rpx 4rpx;
+  gap: 16rpx;
+}

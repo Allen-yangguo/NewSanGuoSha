@@ -1,0 +1,63 @@
+<view class="page">
+  <view class="hero">
+    <text class="title">三国卡牌对战</text>
+    <text class="subtitle">吞食天地 · 1V1 卡牌对决</text>
+  </view>
+
+  <block wx:if="{{loading}}">
+    <view class="empty">正在登录…</view>
+  </block>
+
+  <block wx:elif="{{error}}">
+    <view class="panel error-box">
+      <text class="err-text">{{error}}</text>
+      <button class="btn primary btn-sm" bindtap="onRetry">重试</button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="panel user-bar row between">
+      <view class="row">
+        <text class="nick">{{user.nickname}}</text>
+        <text class="tag" wx:if="{{user.loginType === 'wx'}}">微信</text>
+        <text class="tag warn" wx:if="{{mock}}">Mock 登录</text>
+      </view>
+      <view class="row">
+        <button class="btn btn-sm" bindtap="onRecord">战绩</button>
+        <button class="btn btn-sm" bindtap="onRefresh">刷新</button>
+      </view>
+    </view>
+
+    <view class="section-title">大厅 · {{tables.length}} 桌</view>
+
+    <view class="table-card panel" wx:for="{{tables}}" wx:key="id">
+      <view class="row between table-head">
+        <text class="table-name">桌 {{item.id}}</text>
+        <text class="status {{item.started ? 'busy' : ''}}">{{item.statusText}}</text>
+      </view>
+      <view class="seats">
+        <view
+          class="seat {{item.p1.empty ? 'empty-seat' : ''}}"
+          data-table="{{item.id}}"
+          data-slot="p1"
+          bindtap="onSit"
+        >
+          <text class="seat-label">{{item.p1.label}}</text>
+          <text class="seat-state" wx:if="{{item.p1.ready}}">已准备</text>
+        </view>
+        <text class="vs">VS</text>
+        <view
+          class="seat {{item.p2.empty ? 'empty-seat' : ''}}"
+          data-table="{{item.id}}"
+          data-slot="p2"
+          bindtap="onSit"
+        >
+          <text class="seat-label">{{item.p2.label}}</text>
+          <text class="seat-state" wx:if="{{item.p2.ready}}">已准备</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="empty" wx:if="{{!tables.length}}">暂无桌位，下拉刷新试试</view>
+  </block>
+</view>

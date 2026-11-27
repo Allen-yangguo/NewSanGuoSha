@@ -28,3 +28,6 @@ data/
 .vscode/
 .idea/
 *.swp
+
+# 小程序构建产物（由 npm run sync:core 生成）
+miniprogram/core/

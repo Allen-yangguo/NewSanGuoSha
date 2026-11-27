@@ -1,0 +1,17 @@
+{
+  "appid": "touristappid",
+  "projectname": "NewSanGuoSha-MiniProgram",
+  "description": "三国卡牌对战 · 微信小程序版（体验版/内测用；正式提审需游戏类目资质）",
+  "miniprogramRoot": "miniprogram/",
+  "compileType": "miniprogram",
+  "libVersion": "3.5.0",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "useCompilerPlugins": false
+  },
+  "condition": {}
+}

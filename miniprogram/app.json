@@ -1,0 +1,17 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/battle/battle",
+    "pages/record/record"
+  ],
+  "window": {
+    "navigationBarTitleText": "三国卡牌对战",
+    "navigationBarBackgroundColor": "#1a1410",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#1a1410",
+    "backgroundTextStyle": "dark"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents"
+}

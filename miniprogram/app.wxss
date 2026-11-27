@@ -1,0 +1,89 @@
+/* 全局样式 · 沿用 Web 端的国风深色底 + 金棕色描边 */
+page {
+  --bg: #1a1410;
+  --panel: #241c15;
+  --panel-2: #2e2418;
+  --gold: #d8b26a;
+  --gold-dim: #8a6f3f;
+  --text: #efe4d0;
+  --text-dim: #a08e73;
+  --red: #c2453c;
+  --green: #4f9d69;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+  font-size: 28rpx;
+  line-height: 1.6;
+}
+
+view,
+text,
+button {
+  box-sizing: border-box;
+}
+
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 88rpx;
+  padding: 0 32rpx;
+  border-radius: 12rpx;
+  border: 2rpx solid var(--gold-dim);
+  background: linear-gradient(180deg, #3a2d1e, #2a2016);
+  color: var(--gold);
+  font-size: 30rpx;
+  letter-spacing: 2rpx;
+}
+
+.btn::after {
+  border: none;
+}
+
+.btn.primary {
+  border-color: var(--gold);
+  background: linear-gradient(180deg, #6b4f28, #4a3519);
+  color: #f7e9c8;
+}
+
+.btn[disabled] {
+  opacity: 0.45;
+}
+
+.btn-sm {
+  height: 64rpx;
+  padding: 0 24rpx;
+  font-size: 26rpx;
+  border-radius: 10rpx;
+}
+
+.panel {
+  background: var(--panel);
+  border: 2rpx solid #3b2f20;
+  border-radius: 16rpx;
+  padding: 24rpx;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+}
+
+.between {
+  justify-content: space-between;
+}
+
+.muted {
+  color: var(--text-dim);
+}
+
+.center {
+  align-items: center;
+  justify-content: center;
+}
+
+.empty {
+  padding: 80rpx 0;
+  text-align: center;
+  color: var(--text-dim);
+}
