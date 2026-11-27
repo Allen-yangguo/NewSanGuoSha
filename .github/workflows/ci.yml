@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: 类型检查 · 测试 · 构建
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
+
+      - name: 安装服务端依赖
+        run: npm ci
+
+      - name: 类型检查（引擎 + 服务端 + 测试）
+        run: npm run typecheck
+
+      - name: 牌库对账（135 张）
+        run: npm run test:deck
+
+      - name: 引擎核心逻辑（92 项）
+        run: npm run test:engine
+
+      - name: v4.3 机制回归（73 项）
+        run: npm run test:v43
+
+      - name: 安装前端依赖
+        run: npm ci
+        working-directory: client
+
+      - name: 构建服务端与前端
+        run: npm run build
+
+      # test:v6 需要真实启动服务端与模拟玩家循环，不在 CI 中执行
