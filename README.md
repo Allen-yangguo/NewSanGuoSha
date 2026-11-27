@@ -56,7 +56,7 @@ new sanguosha/
 │
 ├── test/                        # 自动化测试
 │   ├── verify-deck.ts           # 135 张牌库对账
-│   ├── verify-engine.ts         # 引擎核心逻辑（92 项）
+│   ├── verify-engine.ts         # 引擎核心逻辑（约 92 项，随随机牌序浮动）
 │   ├── verify-v43.ts            # v4.3 新机制：锦囊/盾防具/回合清桌（73 项）
 │   ├── v6-smoke.js              # v6 端到端冒烟（真人 vs 机器人 + 旁观，需先启动服务端）
 │   └── integration-smoke.ts     # 联机集成冒烟测试
@@ -79,7 +79,7 @@ cd client && npm install
 ### 2. 运行自动化测试
 ```bash
 npm run test:deck       # 牌库 135 张对账
-npm run test:engine     # 引擎 92 项逻辑测试
+npm run test:engine     # 引擎逻辑测试（约 92 项）
 npm run test:v43        # v4.3 新机制 73 项回归
 ```
 
@@ -108,7 +108,7 @@ npm run build          # 产物输出到 client/dist，由 server.ts 静态托�
 
 | 规则 | 实现位置 | 状态 |
 |---|---|---|
-| 基础数值（血6/上限10/气6） | [BattleState.ts](assets/scripts/core/BattleState.ts) | ✓ |
+| 基础数值（血 8 / 上限 12 / 气 6） | [BattleState.ts](assets/scripts/core/BattleState.ts) | ✓ |
 | 135 张牌库（44+38+12+22+3+5+6+2+3） | [cards.ts](assets/scripts/core/cards.ts) `buildFullDeck` | ✓ |
 | 回合时序（行动→受击→结算→补牌→换先手） | [GameEngine.ts](assets/scripts/core/GameEngine.ts) `endTurn` | ✓ |
 | 攻击权交替（无武将牌则连击） | [GameEngine.ts](assets/scripts/core/GameEngine.ts) `switchActiveAfterAttackResolve` | ✓ |
@@ -220,7 +220,7 @@ PORT=80 npm run start:server
 ```bash
 # 测试
 npm run test:deck           # 牌库 135 张对账
-npm run test:engine         # 引擎逻辑（92 项）
+npm run test:engine         # 引擎逻辑（约 92 项）
 npm run test:v43            # v4.3 新机制（73 项）
 npm run typecheck           # TypeScript 类型检查
 
@@ -440,12 +440,37 @@ PORT=10000 NODE_ENV=development ADMIN_TOKEN=admin123 npm run start:server
 | 步骤 | 内容 |
 |---|---|
 | typecheck | `tsc --noEmit`（引擎 + 服务端 + 测试） |
-| 单元测试 | `test:deck`（135 张对账）/ `test:engine`（92 项）/ `test:v43`（73 项） |
+| 单元测试 | `test:deck`（135 张对账）/ `test:engine`（约 92 项）/ `test:v43`（73 项） |
 | 构建 | 服务端 `tsc` + 前端 `vue-tsc && vite build` |
 
 `test:v6` 需要真实启动服务端与模拟玩家循环，不在 CI 中运行，请按第十七节本地执行。
 
-## 十九、许可证
+## 十九、微信小程序版（开发中 · 分支 `feat/wechat-miniprogram`）
+
+小程序端复用同一套引擎与协议，通过**原生 WebSocket 通道**联机（socket.io-client 依赖浏览器 window，小程序不可用）。
+
+| 目录 | 说明 |
+|---|---|
+| `miniprogram/` | 小程序源码（页面 / 组件 / utils） |
+| `project.config.json` | 开发者工具项目配置（`miniprogramRoot` 指向 `miniprogram/`） |
+| `server/transport/` | 双通道传输层：`wsGateway.ts` 原生 WS + socket.io 共用同一份业务处理器 |
+| `server/auth/wx.ts` | `code2Session`：配置 `WX_APP_ID`/`WX_APP_SECRET` 走真实微信登录，未配置则 mock |
+| `test/wx-ws-smoke.js` | 小程序通道端到端冒烟（登录 → 入座 → 开局 → 出牌 → 重连） |
+| `docs/design/wechat-miniprogram.md` | 设计方案与合规前置说明 |
+
+本地联调：
+
+```bash
+npm run start:server                 # 起服务端（默认 3000）
+npm run test:wx                      # 小程序通道冒烟测试（自动起 3199 端口）
+# 微信开发者工具导入仓库根目录 → 勾选「不校验合法域名」→ 编译
+```
+
+登录接口：`POST /api/wx/login { code }`，返回与手机号登录同一套 JWT，战绩互通。
+
+> 正式提审需要企业/个体户主体 + 游戏类目 + 软著 + 工信部备案（域名需 https/443）；详见设计文档第 1 节。
+
+## 二十、许可证
 
 本项目采用 [MIT License](LICENSE)。
 

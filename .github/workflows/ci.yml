@@ -38,7 +38,7 @@ jobs:
       - name: 牌库对账（135 张）
         run: npm run test:deck
 
-      - name: 引擎核心逻辑（92 项）
+      - name: 引擎核心逻辑（约 92 项）
         run: npm run test:engine
 
       - name: v4.3 机制回归（73 项）

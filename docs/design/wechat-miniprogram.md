@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **待评审（v0.1）**，评审通过后开工 |
+| 状态 | **已评审通过 · M1 已实现（v0.2）**，M2 单机版进行中 |
 | 分支 | `feat/wechat-miniprogram` |
 | 基线 | `main@d7f3bc7`（V6.2） |
 | 日期 | 2026-11-28 |
@@ -236,9 +236,17 @@ miniprogram/
 
 ---
 
-## 12. 你点头后我按这个顺序动手
+## 12. 实施进度（M1 已完成）
 
-1. 分支已建（`feat/wechat-miniprogram`，本文件即首个提交）
-2. 抽 `transport/handlers.ts`，打通 `/ws` 通道（Web 端回归测试保证不破）
-3. 微信登录（先 mock，AppID/Secret 到位后切换真实 `jscode2session`）
-4. 小程序骨架 + 单机跑通 → 联机 → 体验版
+| 步骤 | 状态 | 落地物 |
+|---|---|---|
+| 分支 | ✅ | `feat/wechat-miniprogram` |
+| 双通道传输层 | ✅ | `server/transport/wsGateway.ts`、`server/transport/types.ts`（`createFanout`），`server.ts` 改为命名函数 `handleConnection` 并接入 fanout，Web 端 socket.io 行为不变 |
+| 微信登录 | ✅ | `server/auth/wx.ts`（真实 `jscode2session` + 未配 Key 时 mock）、`server/auth/wxRoutes.ts`（`POST /api/wx/login`、`GET /api/wx/config`） |
+| 用户表 | ✅ | `users` 增 `wx_openid` / `wx_unionid` / `avatar` / `login_type`，旧数据自动补 `login_type` |
+| 小程序骨架 | ✅ | `miniprogram/`（index 大厅 / battle 对局 / record 排行榜 + game-card 组件 + wx-socket 客户端） |
+| 端到端验证 | ✅ | `npm run test:wx`：登录 → 鉴权 → 入座 → 开局 → 出牌 → 断线重连，23 项全通过 |
+| 引擎复用 | ⏳ M2 | `npm run sync:core` 已就绪（TS → CommonJS 到 `miniprogram/core`），尚未接单机模式 |
+| 体验版上传 | ⏳ | 需要 AppID 与开发者工具 |
+
+实施中发现并顺手修正的两处文档错误：初始血量实为 **8 / 上限 12**（README 原写 6/10）；引擎测试项数随随机牌序在 90~92 浮动（原写死 92）。

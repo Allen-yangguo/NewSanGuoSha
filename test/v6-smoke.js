@@ -58,7 +58,9 @@ const waitEvent = (s, evt, ms = 8000) => new Promise((resolve, reject) => {
   assert(realState.opponent && realState.opponent.name !== null, `对手已入座「${realState.opponent?.name}」(真人无感知)`);
   // 真人行动: 若轮到真人且手牌有牌,打一张
   if (realState.turnPhase === 'action' && realState.activePid === realState.yourPid) {
-    const card = realState.you.handCards.find(c => c.category !== 'general' || realState.you.qi >= c.cost);
+    // 只在「可主动打出」的类别里挑，避免选中防具（防具只能防御时出）导致偶发失败
+    const PLAYABLE = ['general', 'function_qi', 'function_hp', 'ultimate', 'strategy'];
+    const card = realState.you.handCards.find(c => PLAYABLE.includes(c.category) && (c.cost || 0) <= realState.you.qi);
     if (card) {
       const pr = await emitAck(real, 'playCard', { cardUid: card.uid });
       assert(pr.ok, '真人出牌成功');
