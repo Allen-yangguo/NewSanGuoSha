@@ -1,8 +1,13 @@
 # 依赖
 node_modules/
 
-# 构建产物（Web 测试版打包输出）
+# 构建产物（均由 npm run build / build:web 生成，不再纳入版本控制）
+dist/
+client/dist/
 web-test/bundle.js
+
+# TypeScript 增量编译缓存
+*.tsbuildinfo
 
 # 日志与临时文件
 *.log
