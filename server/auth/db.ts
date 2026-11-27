@@ -37,6 +37,14 @@ export interface UserRow {
   updated_at: string;
   /** 是否为模拟玩家(机器人) */
   isBot?: boolean;
+  /** 微信小程序 openid(小程序注册用户才有) */
+  wx_openid?: string;
+  /** 微信 unionid(绑定开放平台后才有) */
+  wx_unionid?: string;
+  /** 微信头像 URL */
+  avatar?: string;
+  /** 注册来源:手机号 / 微信 / 游客 */
+  login_type?: 'phone' | 'wx' | 'guest';
 }
 
 let _data: DBData | null = null;
@@ -63,6 +71,7 @@ function loadData(): DBData {
     for (const u of parsed.users) {
       if (!u.nickname) u.nickname = `玩家${u.id}`;
       if (u.username === undefined) u.username = '';
+      if (u.login_type === undefined) u.login_type = u.wx_openid ? 'wx' : 'phone';
     }
   } catch {
     parsed = { users: [], sms_codes: [], guests: [], records: {}, nextId: { users: 1, sms_codes: 1 } };
@@ -98,6 +107,49 @@ export function findUserByAccount(account: string): UserRow | undefined {
 
 export function findUserById(id: number): UserRow | undefined {
   return loadData().users.find(u => u.id === id);
+}
+
+/** 按微信 openid 查找(小程序登录) */
+export function findUserByOpenId(openid: string): UserRow | undefined {
+  if (!openid) return undefined;
+  return loadData().users.find(u => u.wx_openid === openid);
+}
+
+/** 创建微信小程序用户(无手机号/无密码,openid 唯一) */
+export function createWxUser(openid: string, opts: { nickname?: string; avatar?: string; unionid?: string } = {}): UserRow {
+  const data = loadData();
+  const now = new Date().toISOString();
+  const id = data.nextId.users++;
+  const row: UserRow = {
+    id,
+    phone: '',
+    username: '',
+    password_hash: '',
+    nickname: (opts.nickname || '').trim() || `玩家${id}`,
+    created_at: now,
+    updated_at: now,
+    wx_openid: openid,
+    wx_unionid: opts.unionid,
+    avatar: opts.avatar || '',
+    login_type: 'wx',
+  };
+  data.users.push(row);
+  saveData();
+  return row;
+}
+
+/** 把已有账号(手机号/用户名注册)绑定到某个微信 openid —— 二期「账号合并」用 */
+export function bindWxOpenId(id: number, openid: string, unionid?: string): boolean {
+  const data = loadData();
+  const user = data.users.find(u => u.id === id);
+  if (!user) return false;
+  const occupied = data.users.find(u => u.wx_openid === openid && u.id !== id);
+  if (occupied) return false;
+  user.wx_openid = openid;
+  if (unionid) user.wx_unionid = unionid;
+  user.updated_at = new Date().toISOString();
+  saveData();
+  return true;
 }
 
 export function createUser(phone: string, passwordHash: string, nickname: string, username: string = ''): UserRow {

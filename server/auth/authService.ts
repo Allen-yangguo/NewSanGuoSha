@@ -4,7 +4,8 @@
 import bcrypt = require('bcryptjs');
 import jwt = require('jsonwebtoken');
 import { randomBytes } from 'crypto';
-import { findUserByPhone, findUserByUsername, findUserByAccount, findUserById, createUser, updateUserPassword, updateUserNickname, touchGuest } from './db';
+import { findUserByPhone, findUserByUsername, findUserByAccount, findUserById, createUser, updateUserPassword, updateUserNickname, touchGuest, findUserByOpenId, createWxUser } from './db';
+import { code2Session } from './wx';
 import { sendCode, verifyCode } from './sms';
 import type { SmsPurpose } from './sms';
 
@@ -24,6 +25,8 @@ export interface JwtPayload {
   role: UserRole;
   /** 模拟玩家标记（机器人） */
   isBot?: boolean;
+  /** 登录来源 */
+  loginType?: 'phone' | 'wx' | 'guest';
 }
 
 export interface UserInfo {
@@ -33,6 +36,8 @@ export interface UserInfo {
   nickname?: string;
   role: UserRole;
   isBot?: boolean;
+  avatar?: string;
+  loginType?: 'phone' | 'wx' | 'guest';
 }
 
 export interface AuthResult {
@@ -70,8 +75,23 @@ function validPassword(pwd: string): boolean {
   return pwd.length >= 8 && /[a-zA-Z]/.test(pwd) && /\d/.test(pwd);
 }
 
-function userToInfo(row: { id: number; phone: string; username?: string; nickname: string }): UserInfo {
-  return { uid: `u${row.id}`, phone: row.phone, username: row.username || undefined, nickname: row.nickname, role: 'user' };
+function userToInfo(row: {
+  id: number;
+  phone: string;
+  username?: string;
+  nickname: string;
+  avatar?: string;
+  login_type?: 'phone' | 'wx' | 'guest';
+}): UserInfo {
+  return {
+    uid: `u${row.id}`,
+    phone: row.phone || undefined,
+    username: row.username || undefined,
+    nickname: row.nickname,
+    role: 'user',
+    avatar: row.avatar || undefined,
+    loginType: row.login_type || 'phone',
+  };
 }
 
 /** 发送验证码(注册/重置) */
@@ -194,4 +214,37 @@ export function updateNickname(uid: string, nickname: string): AuthResult {
   if (!row) return { ok: false, message: '用户不存在' };
   updateUserNickname(id, nickname.trim());
   return { ok: true, message: '昵称修改成功', user: userToInfo({ ...row, nickname: nickname.trim() }) };
+}
+
+// ===== 微信小程序登录 =====
+
+/**
+ * 小程序登录：wx.login 的 code → openid → 命中则登录、未命中则建号 → 签发 JWT
+ * 与手机号登录共用同一套 token 与 uid 规则（u<id>），战绩自然互通。
+ */
+export async function loginByWxCode(
+  code: string,
+  profile?: { nickname?: string; avatar?: string },
+): Promise<AuthResult & { mock?: boolean }> {
+  if (!code) return { ok: false, message: '缺少登录凭证 code' };
+
+  let session;
+  try {
+    session = await code2Session(code);
+  } catch (e: any) {
+    return { ok: false, message: e?.message || '微信登录失败' };
+  }
+
+  let row = findUserByOpenId(session.openid);
+  if (!row) {
+    row = createWxUser(session.openid, {
+      nickname: profile?.nickname,
+      avatar: profile?.avatar,
+      unionid: session.unionid,
+    });
+  }
+
+  const user = userToInfo(row);
+  const token = signToken({ uid: user.uid, phone: user.phone, role: 'user', loginType: 'wx' });
+  return { ok: true, message: '登录成功', token, user, mock: session.mock };
 }

@@ -22,6 +22,9 @@ import * as http from 'http';
 import express = require('express');
 import cors = require('cors');
 import { Server as IOServer, Socket } from 'socket.io';
+import { createWsGateway } from './transport/wsGateway';
+import { createFanout, ClientConn, IOAdapter } from './transport/types';
+import { createWxRouter } from './auth/wxRoutes';
 // QRCode 已移除：公网部署通过域名访问，局域网通过服务端日志的 IP 访问
 
 import { GameEngine } from '../assets/scripts/core/GameEngine';
@@ -403,7 +406,7 @@ function buildAllTableSummaries(): TableSummary[] {
 // ============================================================
 // 桌/座/玩家 路由辅助
 // ============================================================
-function getTable(socket: Socket): Table | null {
+function getTable(socket: ClientConn): Table | null {
   const tid = (socket.data as any).tableId as number | undefined;
   if (!tid) return null;
   return tables.find(t => t.id === tid) ?? null;
@@ -416,7 +419,7 @@ function getSlotInTable(socketId: string, table: Table): Slot | null {
   if (table.players.p2.socketId === socketId) return 'p2';
   return null;
 }
-function getPidBySocket(socket: Socket): PlayerId | null {
+function getPidBySocket(socket: ClientConn): PlayerId | null {
   const table = getTable(socket);
   if (!table) return null;
   const slot = getSlotInTable(socket.id, table);
@@ -503,6 +506,7 @@ app.use(httpMiddleware);
 app.use(express.json());
 // 用户认证 REST 接口
 app.use('/api/auth', createAuthRouter());
+app.use('/api/wx', createWxRouter());
 // 流量监控 REST 接口(与管理后台统一,ADMIN_TOKEN 保护)
 app.use('/api/monitor', createMonitorRouter());
 // 管理后台 REST 接口(ADMIN_TOKEN 保护)
@@ -575,7 +579,19 @@ io.use((socket: Socket, next) => {
 // ============================================================
 // Socket 事件处理
 // ============================================================
-io.on('connection', (socket: Socket) => {
+// 双通道：socket.io（Web 端）+ 原生 WebSocket（小程序端），业务处理器只写一份
+const wsHub = createWsGateway({
+  server,
+  path: '/ws',
+  verifyToken,
+  onConnection: conn => handleConnection(conn),
+});
+const bus: IOAdapter = createFanout(io as unknown as IOAdapter, wsHub);
+io.on('connection', (socket: Socket) => handleConnection(socket as unknown as ClientConn));
+
+function handleConnection(socket: ClientConn): void {
+  // 广播统一走 bus：同时送达 socket.io 与原生 WS 连接
+  const io = bus as unknown as IOServer;
   console.log(`[IO] 新连接：${socket.id}   IP=${socket.handshake.address}`);
 
   // ---------- 大厅：坐下 ----------
@@ -1271,7 +1287,7 @@ io.on('connection', (socket: Socket) => {
     broadcastTableUpdate(io, table);
     broadcastTableList(io);
   });
-});
+}
 
 // ============================================================
 // 启动
@@ -1295,7 +1311,7 @@ async function main() {
       !!t.players.p1.socketId && !!t.players.p2.socketId &&
       botIds.has(t.players.p1.socketId) && botIds.has(t.players.p2.socketId);
     return {
-      online: io.engine.clientsCount,
+      online: io.engine.clientsCount + wsHub.clientCount(),
       onlineBots: botIds.size,
       activeTables: started.length,
       activeTablesBots: started.filter(bothBot).length,
