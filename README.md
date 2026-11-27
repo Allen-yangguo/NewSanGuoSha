@@ -1,4 +1,4 @@
-# 三国卡牌对战 · V6.0
+# 三国卡牌对战 · V6.2
 
 > 基于「吞食天地」题材的三国 1V1 卡牌对战
 > 单机 vs AI · 局域网联机 · Web 浏览器立即可玩
@@ -14,55 +14,57 @@
 | V4.0+ | 账号/战绩系统 + 流量监控 + 管理后台（统一 ADMIN_TOKEN 鉴权） |
 | V5.0 | 智者锦囊 / 盾系列防具 / 回合清桌 / 限定卡 15 张 |
 | V6.0 | 模拟玩家系统（AI 扮演真人）+ 对局旁观 + 10 桌并行 |
+| V6.1 | 落座即进对战界面（合并对局室，未开局显示双方准备状态）/ 旁观者跟随被旁观玩家 / 结束语与胜负动画修正 / 机器人连续对局 |
+| V6.2 | 锦囊产出武将攻击 +2（攻 8/9/10）/ 孙尚香改为偷取敌方红色锦囊 / 绝杀急救改两阶段抽丹动画 |
 
 ## 二、项目结构
 
 ```
 new sanguosha/
 ├── assets/scripts/
-│   └── core/                    # 引擎无关核心逻辑（服务端/单机/前端通用）
-│       ├── types.ts             # 全部类型定义（卡牌/玩家/状态/回合阶段）
-│       ├── cards.ts             # 104 张卡牌数据 + 配色规范
-│       ├── GameState.ts         # 全局状态对象（血/气/手牌/牌库/弃牌/兵法）
-│       ├── BattleState.ts       # 战斗状态（缺血/残血/残爆）+ 伤害结算公式
-│       ├── CardEffect.ts        # 卡牌效果分发表
-│       ├── TurnMachine.ts       # 回合时序状态机
-│       └── GameEngine.ts        # 主控制器（对外暴露 API）
+│   ├── core/                    # 引擎无关核心逻辑（服务端/单机/前端通用）
+│   │   ├── types.ts             # 全部类型定义（卡牌/玩家/状态/回合阶段）
+│   │   ├── cards.ts             # 135 张牌库数据 + 配色规范
+│   │   ├── GameState.ts         # 全局状态对象（血/气/手牌/牌库/弃牌/兵法）
+│   │   ├── BattleState.ts       # 战斗状态（缺血/残血/残爆）+ 伤害结算公式
+│   │   ├── CardEffect.ts        # 卡牌效果分发表
+│   │   ├── TurnMachine.ts       # 回合时序状态机
+│   │   └── GameEngine.ts        # 主控制器（对外暴露 API）
+│   └── cocos/                   # Cocos Creator 适配层（CardView / GameController）
 │
-├── server/                      # Socket.IO 联机服务端
-│   └── server.ts                # Express + Socket.IO + 单房间对战 + 视角隔离
+├── server/                      # 联机服务端（Express 5 + Socket.IO 4）
+│   ├── server.ts                # 入口：路由挂载 + 单房间对战 + 视角隔离
+│   ├── auth/                    # 账号 / 战绩 / 等级 / 短信（authService、routes、levels…）
+│   ├── bots/botManager.ts       # 模拟玩家（预建、时段活跃、入座调度、打牌启发式）
+│   ├── monitor/                 # 流量监控（monitor.ts + dashboard.html 面板）
+│   └── admin/                   # 管理后台（admin.ts + admin.html 用户/等级管理）
 │
 ├── client/                      # Vue3 + Vite 前端
 │   ├── src/
-│   │   ├── App.vue              # 主容器（模式选择/对战界面/过场动画）
-│   │   ├── main.ts
-│   │   ├── api/socket.ts        # Socket.IO 客户端封装
+│   │   ├── App.vue              # 主容器（认证/模式选择/对战/旁观/过场动画）
+│   │   ├── api/                 # socket.ts 联机封装 + auth.ts / leaderboard.ts 接口
 │   │   ├── audio/SoundManager.ts# 音效管理
 │   │   ├── engine/localEngine.ts# 单机模式本地引擎
-│   │   ├── store/gameStore.ts   # 响应式状态 + 事件分发
+│   │   ├── store/               # gameStore.ts 对局状态 + authStore.ts 登录态
 │   │   ├── styles/global.css    # 全局国风样式 + 动画
 │   │   ├── types/protocol.ts    # 前后端协议类型
-│   │   └── components/
-│   │       ├── EntryScreen.vue  # 入口模式选择
-│   │       ├── LobbyScreen.vue  # 局域网大厅
-│   │       ├── PlayerPanel.vue  # 玩家面板（血/气/兵法/状态）
-│   │       ├── GameCard.vue     # 卡牌组件
-│   │       ├── PlayedCardsZone.vue # 桌面出牌展示
-│   │       ├── VictoryAnim.vue  # 胜利过场动画（旗帜飘扬）
-│   │       └── DefeatAnim.vue   # 失败过场动画（武将跪地）
+│   │   └── components/          # AuthScreen / EntryScreen / LobbyScreen / PlayerPanel
+│   │                            # GameCard / PlayedCardsZone / GameGuide / MusicButton
+│   │                            # VictoryAnim / DefeatAnim
 │   ├── public/sfx/              # 音效资源
-│   ├── dist/                    # 构建产物
 │   └── package.json
 │
 ├── test/                        # 自动化测试
-│   ├── verify-deck.ts           # 104 张牌库对账
-│   ├── verify-engine.ts         # 引擎核心逻辑（84 项测试）
+│   ├── verify-deck.ts           # 135 张牌库对账
+│   ├── verify-engine.ts         # 引擎核心逻辑（92 项）
+│   ├── verify-v43.ts            # v4.3 新机制：锦囊/盾防具/回合清桌（73 项）
+│   ├── v6-smoke.js              # v6 端到端冒烟（真人 vs 机器人 + 旁观，需先启动服务端）
 │   └── integration-smoke.ts     # 联机集成冒烟测试
 │
 ├── web-test/                    # V1.0 Web 测试版（双人热座）
-├── scripts/
-│   ├── build-web.js             # Web 测试版打包（esbuild）
-│   └── download-sfx.ps1         # 音效下载脚本
+├── scripts/                     # build-web.js / copy-pages.js / download-sfx.*
+├── .github/workflows/ci.yml     # CI：类型检查 + 三套测试 + 前后端构建
+├── Dockerfile / zeabur.json     # 容器与 Zeabur 部署配置
 └── package.json
 ```
 
@@ -76,9 +78,12 @@ cd client && npm install
 
 ### 2. 运行自动化测试
 ```bash
-npm run test:deck       # 牌库 104 张对账
-npm run test:engine     # 引擎 84 项逻辑测试
+npm run test:deck       # 牌库 135 张对账
+npm run test:engine     # 引擎 92 项逻辑测试
+npm run test:v43        # v4.3 新机制 73 项回归
 ```
+
+> `dist/`、`client/dist/` 与 `web-test/bundle.js` 均为构建产物，已加入 `.gitignore`，克隆后需按第 4 步自行构建。
 
 ### 3. 启动联机服务端
 ```bash
@@ -104,7 +109,7 @@ npm run build          # 产物输出到 client/dist，由 server.ts 静态托�
 | 规则 | 实现位置 | 状态 |
 |---|---|---|
 | 基础数值（血6/上限10/气6） | [BattleState.ts](assets/scripts/core/BattleState.ts) | ✓ |
-| 104 张牌库（38+23+12+19+3+5+4） | [cards.ts](assets/scripts/core/cards.ts) `buildFullDeck` | ✓ |
+| 135 张牌库（44+38+12+22+3+5+6+2+3） | [cards.ts](assets/scripts/core/cards.ts) `buildFullDeck` | ✓ |
 | 回合时序（行动→受击→结算→补牌→换先手） | [GameEngine.ts](assets/scripts/core/GameEngine.ts) `endTurn` | ✓ |
 | 攻击权交替（无武将牌则连击） | [GameEngine.ts](assets/scripts/core/GameEngine.ts) `switchActiveAfterAttackResolve` | ✓ |
 | 每 2 回合全局回气 +1 | [GameEngine.ts](assets/scripts/core/GameEngine.ts) `endTurn` `qiRecovery` | ✓ |
@@ -171,18 +176,22 @@ npm run build          # 产物输出到 client/dist，由 server.ts 静态托�
 - **断线重连**：localStorage 记录槽位，重连恢复到原 p1/p2
 - **重置下一局**：保留双方 socketId，仅重置引擎
 
-## 八、卡牌数量对账（104 张定稿）
+## 八、卡牌数量对账（135 张定稿）
 
 | 类别 | 数量 | 汇总 |
 |---|---|---|
-| 武将攻击 | 38 | 总攻击 81 / 总耗气 80 |
-| 防具防御 | 23 | 总防御 46 |
-| 功能-补气 | 12 | 总补气 32（兵粮6+整军4+军需2） |
-| 功能-补血 | 19 | 总回血 31 |
-| 兵法增伤 | 3 | 孟德新书×2 / 孙子兵法×1 |
-| 绝杀神兵 | 5 | 总穿透 6（倚天剑占 2） |
-| 阵法战术 | 4 | 八卦阵×2 / 追风阵×2 |
-| **合计** | **104** | 全量对账通过 |
+| 武将攻击 | 44 | 总攻击 102 / 总耗气 101 |
+| 防具防御 | 38 | 总防御 77（甲系列 20 + 盾系列 18） |
+| 功能-补气 | 12 | 总补气 32（兵粮补给6 + 整军休战4 + 军需急运2） |
+| 功能-补血 | 22 | 总回血 38（杜康药酒10 + 华佗汤药8 + 随军伤药4） |
+| 兵法增伤 | 3 | 孟德新书×2（+1）+ 孙子兵法×1（+2），合计 +4 |
+| 绝杀神兵 | 5 | 总穿透 6（干将 / 莫邪 / 赤霄 / 七星龙渊 各 1，倚天剑 2） |
+| 阵法战术 | 6 | 八卦阵×2 / 追风阵×2 / 龟背阵×1 / 鱼鳞阵×1 |
+| 魅惑 | 2 | 貂蝉 / 小乔 |
+| 智者 | 3 | 诸葛亮 / 周瑜 / 司马懿（0 耗气，产出锦囊） |
+| **合计** | **135** | 全量对账通过（`npm run test:deck`） |
+
+> 另有 15 张**限定产出卡**（蛇矛张飞、偃月关羽、方天吕布、还魂丹等）不在初始牌库，仅由智者锦囊随机产出，见第十四节。
 
 ## 九、部署到云服务器
 
@@ -210,8 +219,9 @@ PORT=80 npm run start:server
 
 ```bash
 # 测试
-npm run test:deck           # 牌库对账
-npm run test:engine         # 引擎逻辑（84 项）
+npm run test:deck           # 牌库 135 张对账
+npm run test:engine         # 引擎逻辑（92 项）
+npm run test:v43            # v4.3 新机制（73 项）
 npm run typecheck           # TypeScript 类型检查
 
 # 联机开发
@@ -422,3 +432,21 @@ PORT=10000 NODE_ENV=development ADMIN_TOKEN=admin123 npm run start:server
 ```
 - 浏览器访问 `http://localhost:10000`（游戏）、`/monitor`（监控，可切换包含模拟玩家）、`/admin`（后台，可见机器人徽章）
 - 启动后观察控制台：机器人上线/入桌/开局日志正常，凌晨 1-6 点全部休眠
+
+## 十八、持续集成
+
+`.github/workflows/ci.yml` 在每次 push 到 `main` 与每个 PR 上执行：
+
+| 步骤 | 内容 |
+|---|---|
+| typecheck | `tsc --noEmit`（引擎 + 服务端 + 测试） |
+| 单元测试 | `test:deck`（135 张对账）/ `test:engine`（92 项）/ `test:v43`（73 项） |
+| 构建 | 服务端 `tsc` + 前端 `vue-tsc && vite build` |
+
+`test:v6` 需要真实启动服务端与模拟玩家循环，不在 CI 中运行，请按第十七节本地执行。
+
+## 十九、许可证
+
+本项目采用 [MIT License](LICENSE)。
+
+> 说明：仓库内的「三国」「吞食天地」等题材相关名称与设定的权利归各自权利人所有，本项目仅作个人学习与娱乐用途。
