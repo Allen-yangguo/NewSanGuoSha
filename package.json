@@ -14,8 +14,11 @@
     "start": "node dist/server/server.js",
     "start:server": "ts-node server/server.ts",
     "dev:server": "ts-node server/server.ts",
-    "test:wx": "node test/wx-ws-smoke.js",
-    "sync:core": "node scripts/sync-core.js"
+    "test:wx": "node test/wx-config.js && node test/wx-ws-smoke.js",
+    "sync:core": "node scripts/sync-core.js",
+    "test:wxconfig": "node test/wx-config.js",
+    "lan": "node scripts/lan-info.js",
+    "start:lan": "node scripts/lan-info.js && ts-node server/server.ts"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",

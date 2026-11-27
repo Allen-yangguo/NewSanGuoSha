@@ -10,6 +10,7 @@
  */
 const cfg = require('./config');
 const storage = require('./storage');
+const { describeNetworkError } = require('./hint');
 
 const HEARTBEAT_MS = 20000;
 const ACK_TIMEOUT_MS = 8000;
@@ -41,18 +42,26 @@ class WxSocket {
 
     this.manualClosed = false;
     this.opened = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      let settled = false;
+      const fail = err => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
         this.opened = null;
-        reject(new Error('连接超时'));
-      }, 10000);
+        reject(err);
+      };
+      const timer = setTimeout(() => fail(new Error(describeNetworkError('timeout'))), 10000);
 
+      // token 走 header，不拼在 URL 上（避免出现在日志与抓包记录里）
       const task = wx.connectSocket({
-        url: `${cfg.WS_URL}?token=${encodeURIComponent(token)}`,
+        url: cfg.wsUrl(),
+        header: { Authorization: 'Bearer ' + token },
         timeout: 10000,
       });
       this.task = task;
 
       task.onOpen(() => {
+        settled = true;
         clearTimeout(timer);
         this.connected = true;
         this.opened = null;
@@ -67,19 +76,23 @@ class WxSocket {
 
       task.onClose(() => {
         clearTimeout(timer);
+        const wasConnected = this.connected;
         this.connected = false;
         this.opened = null;
         this.stopHeartbeat();
         this.rejectAllPending('连接已断开');
         this.notifyStatus(false);
+        if (!wasConnected) {
+          // 握手阶段就被关闭：token 失效、服务端未启动、端口不通等
+          fail(new Error(describeNetworkError('连接被服务器关闭')));
+        }
         if (!this.manualClosed) this.scheduleReconnect();
       });
 
-      task.onError(() => {
-        clearTimeout(timer);
+      task.onError(res => {
         this.connected = false;
-        this.opened = null;
-        reject(new Error('连接失败'));
+        this.stopHeartbeat();
+        fail(new Error(describeNetworkError(res && res.errMsg)));
       });
     });
     return this.opened;
@@ -200,6 +213,7 @@ class WxSocket {
 
   close() {
     this.manualClosed = true;
+    this.opened = null;
     this.stopHeartbeat();
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);

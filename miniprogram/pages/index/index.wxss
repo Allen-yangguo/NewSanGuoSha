@@ -129,4 +129,63 @@
   color: var(--red);
   font-size: 26rpx;
   text-align: center;
+  line-height: 1.6;
 }
+
+.btn-group {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.btn-group .btn {
+  margin: 0 8rpx;
+}
+
+.hint-text {
+  font-size: 22rpx;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+/* 底部服务器信息条：点按修改地址，长按恢复默认 */
+.server-bar {
+  margin-top: 40rpx;
+  padding: 20rpx 24rpx;
+  border-top: 2rpx solid #3a2e20;
+  display: flex;
+  flex-direction: column;
+}
+
+.server-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.server-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  background: var(--gold-dim);
+  margin-right: 12rpx;
+}
+
+.server-text {
+  flex: 1;
+  font-size: 24rpx;
+  color: var(--text-dim);
+}
+
+.server-edit {
+  font-size: 24rpx;
+  color: var(--gold);
+}
+
+.server-tip {
+  margin-top: 8rpx;
+  font-size: 20rpx;
+  color: #7d6c55;
+  line-height: 1.5;
+}
+

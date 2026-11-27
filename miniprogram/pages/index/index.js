@@ -1,5 +1,6 @@
 const auth = require('../../utils/auth');
 const socket = require('../../utils/socket');
+const cfg = require('../../utils/config');
 
 Page({
   data: {
@@ -9,6 +10,8 @@ Page({
     mock: false,
     tables: [],
     sitting: false,
+    serverLabel: '',
+    serverTip: '',
   },
 
   onLoad() {
@@ -23,6 +26,7 @@ Page({
     socket.onStatusChange = connected => {
       if (connected && this.data.user) this.refreshTables();
     };
+    this.syncServerInfo();
     this.bootstrap();
   },
 
@@ -33,6 +37,12 @@ Page({
   onUnload() {
     (this._unsubs || []).forEach(fn => fn());
     socket.onStatusChange = null;
+  },
+
+  /** 把当前服务器地址同步到界面 */
+  syncServerInfo() {
+    const info = cfg.describe();
+    this.setData({ serverLabel: info.label, serverTip: info.tip });
   },
 
   async bootstrap() {
@@ -46,6 +56,7 @@ Page({
       this.setData({ error: e.message || '登录失败，请重试' });
     } finally {
       this.setData({ loading: false });
+      this.syncServerInfo();
     }
   },
 
@@ -97,6 +108,53 @@ Page({
     } finally {
       this.setData({ sitting: false });
     }
+  },
+
+  /**
+   * 服务器设置：内测时每人按自己电脑的局域网 IP 填一次，不用改代码重传体验版
+   * 支持直接粘贴 http://x / https://x / wss://x/ws，会自动规整
+   */
+  onServerSettings() {
+    const current = cfg.getHost();
+    wx.showModal({
+      title: '服务器地址',
+      editable: true,
+      content: current,
+      placeholderText: '例：192.168.1.5:3000',
+      confirmText: '保存',
+      success: res => {
+        if (!res.confirm) return;
+        const input = String(res.content === undefined ? '' : res.content).trim();
+        if (!input) {
+          wx.showToast({ title: '地址不能为空', icon: 'none' });
+          return;
+        }
+        if (input === current) return;
+        try {
+          cfg.setHost(input);
+        } catch (err) {
+          wx.showToast({ title: err.message, icon: 'none' });
+          return;
+        }
+        this.applyServerChange();
+      },
+    });
+  },
+
+  /** 换服务器：断开旧连接、清掉旧 token（各服 JWT 不通用），重新登录 */
+  applyServerChange() {
+    socket.close();
+    auth.logout();
+    this.setData({ user: null, tables: [], error: '' });
+    this.syncServerInfo();
+    const info = cfg.describe();
+    wx.showToast({ title: `已切换到 ${info.host}`, icon: 'none' });
+    this.bootstrap();
+  },
+
+  onResetServer() {
+    cfg.resetHost();
+    this.applyServerChange();
   },
 
   onRefresh() {

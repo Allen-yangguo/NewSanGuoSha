@@ -5,13 +5,17 @@
   </view>
 
   <block wx:if="{{loading}}">
-    <view class="empty">正在登录…</view>
+    <view class="empty">正在连接服务器…</view>
   </block>
 
   <block wx:elif="{{error}}">
     <view class="panel error-box">
       <text class="err-text">{{error}}</text>
-      <button class="btn primary btn-sm" bindtap="onRetry">重试</button>
+      <view class="btn-group">
+        <button class="btn btn-sm" bindtap="onServerSettings">服务器设置</button>
+        <button class="btn primary btn-sm" bindtap="onRetry">重试</button>
+      </view>
+      <text class="hint-text">当前服务器：{{serverLabel}}</text>
     </view>
   </block>
 
@@ -58,6 +62,16 @@
       </view>
     </view>
 
-    <view class="empty" wx:if="{{!tables.length}}">暂无桌位，下拉刷新试试</view>
+    <view class="empty" wx:if="{{!tables.length}}">暂无桌位，点右上角刷新试试</view>
   </block>
+
+  <!-- 内测用：点按改地址，长按恢复默认（本机调试） -->
+  <view class="server-bar" bindtap="onServerSettings" bindlongpress="onResetServer">
+    <view class="server-row">
+      <text class="server-dot"></text>
+      <text class="server-text">{{serverLabel}}</text>
+      <text class="server-edit">修改</text>
+    </view>
+    <text class="server-tip">{{serverTip}}</text>
+  </view>
 </view>
