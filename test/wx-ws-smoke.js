@@ -175,7 +175,7 @@ async function wxLogin(code) {
 async function main() {
   const child = spawn(process.execPath, ['-r', 'ts-node/register', 'server/server.ts'], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(PORT), NODE_ENV: 'development', BIND_HOST: '127.0.0.1' },
+    env: { ...process.env, PORT: String(PORT), NODE_ENV: 'development', BIND_HOST: '127.0.0.1', WX_MOCK: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 

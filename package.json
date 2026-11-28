@@ -27,7 +27,8 @@
     "test:wxnative": "node test/wx-native.js",
     "mp:preview": "node scripts/mp/upload.js preview",
     "mp:upload": "node scripts/mp/upload.js upload",
-    "test:mpstatic": "node test/mp-static-check.js"
+    "test:mpstatic": "node test/mp-static-check.js",
+    "wx:check": "node scripts/wx-check.js"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",

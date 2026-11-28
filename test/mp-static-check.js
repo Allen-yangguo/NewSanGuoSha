@@ -34,6 +34,26 @@ for (const f of jsonFiles) {
   ok(path.relative(ROOT, f) + ' 合法 JSON', valid);
 }
 
+// 1b. project.config.json 的 appid 必须与服务端 .env 的 WX_APP_ID 一致
+//     （两处不一致的典型症状：真机登录报 40013 / 拿到的 openid 对不上）
+{
+  const projPath = path.resolve(ROOT, '..', 'project.config.json');
+  const proj = JSON.parse(fs.readFileSync(projPath, 'utf8'));
+  const envPath = path.resolve(ROOT, '..', '.env');
+  let envAppId = '';
+  if (fs.existsSync(envPath)) {
+    for (const raw of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+      const m = raw.match(/^\s*WX_APP_ID\s*=\s*(.+?)\s*$/);
+      if (m) envAppId = m[1].replace(/^["']|["']$/g, '');
+    }
+  }
+  if (envAppId) {
+    ok('appid 与 .env 一致', proj.appid === envAppId, `project=${proj.appid} env=${envAppId.slice(0, 6)}***`);
+  } else {
+    ok('appid 已填写（无 .env 时跳过一致性校验）', !!proj.appid);
+  }
+}
+
 // 2. app.json 里注册的页面文件齐全
 console.log('=== 2. 页面完整性 ===');
 const app = JSON.parse(fs.readFileSync(path.resolve(ROOT, 'app.json'), 'utf8'));

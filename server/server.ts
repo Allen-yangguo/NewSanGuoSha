@@ -16,6 +16,7 @@
  *  - 仅需改 listen(PORT, '0.0.0.0')、云厂商安全组/防火墙放行端口
  *  - 游戏逻辑、事件协议、前端代码完全不变
  */
+import './env'; // 必须最先执行：加载 .env / .env.local（零依赖）
 import * as os from 'os';
 import * as path from 'path';
 import * as http from 'http';

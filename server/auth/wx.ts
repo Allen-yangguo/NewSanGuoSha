@@ -2,7 +2,7 @@
  * 微信小程序登录 · code2Session
  *
  * 真实模式：配置 WX_APP_ID + WX_APP_SECRET 后，调用微信接口换取 openid
- * Mock 模式：未配置上述环境变量时，用 code 派生一个稳定的假 openid，
+ * Mock 模式：未配置上述环境变量（或显式 WX_MOCK=1）时，用 code 派生一个稳定的假 openid，
  *            便于没有 AppID 时先把登录闭环跑通（接口形状与真实模式完全一致）
  */
 import * as crypto from 'crypto';
@@ -19,6 +19,8 @@ export interface WxSession {
 let warnedMock = false;
 
 export function isWxMockMode(): boolean {
+  // WX_MOCK=1 可强制 mock：测试与本地联调不受本机 .env 里真实凭据的影响
+  if (process.env.WX_MOCK === '1') return true;
   return !process.env.WX_APP_ID || !process.env.WX_APP_SECRET;
 }
 
