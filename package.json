@@ -18,7 +18,8 @@
     "sync:core": "node scripts/sync-core.js",
     "test:wxconfig": "node test/wx-config.js",
     "lan": "node scripts/lan-info.js",
-    "start:lan": "node scripts/lan-info.js && ts-node server/server.ts"
+    "start:lan": "node scripts/lan-info.js && ts-node server/server.ts",
+    "test:local": "npm run sync:core && node test/local-engine-headless.js"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",

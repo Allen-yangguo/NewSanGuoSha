@@ -47,6 +47,9 @@ jobs:
       - name: 小程序服务器地址解析（9 项）
         run: npm run test:wxconfig
 
+      - name: 单机引擎打包 + 人机对局（esbuild + 无头跑一局）
+        run: npm run test:local
+
       - name: 安装前端依赖
         run: npm ci
         working-directory: client

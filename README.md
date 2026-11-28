@@ -457,6 +457,8 @@ PORT=10000 NODE_ENV=development ADMIN_TOKEN=admin123 npm run start:server
 | `server/auth/wx.ts` | `code2Session`：配置 `WX_APP_ID`/`WX_APP_SECRET` 走真实微信登录，未配置则 mock |
 | `test/wx-ws-smoke.js` | 小程序通道端到端冒烟（登录 → 入座 → 开局 → 出牌 → 重连） |
 | `test/wx-config.js` | 服务器地址解析单测（局域网/域名/协议自适应） |
+| `test/local-engine-headless.js` | 单机无头对局（不依赖手机，跑完整一局人机） |
+| `miniprogram/core/` | 单机引擎产物（`npm run sync:core` 生成，已 gitignore） |
 | `docs/design/wechat-miniprogram.md` | 设计方案与合规前置说明 |
 
 本地联调：
@@ -485,6 +487,20 @@ npm run start:lan    # 打印地址并启动服务端（监听 0.0.0.0）
 | 线上部署 | `game.example.com` 或 `https://game.example.com` | 自动用 https/wss，域名需备案并在后台配置 socket 合法域名 |
 
 地址存在本地 storage，按「修改」可随时切换，**改地址不用重新上传体验版**；长按地址条恢复默认。token 通过 `Authorization` header 传给 `/ws`，不拼在 URL 上。
+
+### 单机模式（不依赖服务端）
+
+```bash
+npm run sync:core    # 打包单机引擎（首次拉代码后必须执行一次）
+npm run test:local   # 打包 + 无头跑完整一局人机，验证规则与 AI 没坏
+```
+
+`sync:core` 用 esbuild 把 `assets/scripts/core` 与 `client/src/engine/localEngine.ts` 打成一个约 100 KB 的 `miniprogram/core/localEngine.js`，小程序里直接 `require`：
+
+- 入口在大厅顶部「单机对战」，**断网、未登录、服务端没起都能玩**
+- 与 Web 端同一套引擎：武将/防具/补气/补血/兵法/绝杀/阵法/魅惑/智者，AI 对手、防御响应、紧急救血、绝杀急救全都在
+- 打包时把 `client/src/audio/SoundManager` 换成桩，播放请求转给 `wx.__sgsSfx`（音效资源 2.8 MB，超过主包限制，后续走 CDN）
+- 产物已 gitignore；改完引擎记得重新 `npm run sync:core`，否则小程序里还是旧逻辑
 
 登录接口：`POST /api/wx/login { code }`，返回与手机号登录同一套 JWT，战绩互通。
 
