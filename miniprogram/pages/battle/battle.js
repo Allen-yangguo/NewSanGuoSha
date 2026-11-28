@@ -9,17 +9,13 @@
 const socket = require('../../utils/socket');
 const storage = require('../../utils/storage');
 
-const CATEGORY_TEXT = {
-  general: '武将',
-  armor: '防具',
-  function_qi: '补气',
-  function_hp: '补血',
-  strategy: '兵法',
-  ultimate: '绝杀',
-  formation: '阵法',
-  charm: '魅惑',
-  strategist: '智者',
-};
+const view = require('../../utils/battle-view');
+
+const { CATEGORY_TEXT, POUCH_FULL, buildPouchGroups, hasUsablePouch, firstUsablePouch, totalLayers, buildSettle, buildDeskCard } = view;
+
+const DESK_LIMIT = 8;
+/** 过场动画时长（ms），播完再显示结算面板 */
+const OVERLAY_MS = 1500;
 
 Page({
   data: {
@@ -44,6 +40,29 @@ Page({
     logs: [],
     deckCount: 0,
     roundCount: 1,
+
+    // ===== 以下为完整对局 UI 新增 =====
+    /** 智者锦囊标记：[{ strategistId, strategistName, marks:[{pouch,label,usable}] }] */
+    pouchGroups: [],
+    /** 是否有可用锦囊（决定「锦囊」按钮是否高亮） */
+    pouchReady: false,
+    /** 锦囊选择弹层 */
+    pouchPanel: { visible: false, title: '', strategistId: '', pouch: '', choices: [] },
+    /** 本回合桌面已打出的牌 */
+    deskCards: [],
+    /** 出牌/效果飘字 */
+    effectVisible: false,
+    effectText: '',
+    effectKind: 'normal',
+    /** 过场：win / lose / draw / '' */
+    overlay: '',
+    /** 结算面板 */
+    settle: null,
+    settleVisible: false,
+    /** 面板徽标 */
+    myLayers: 0,
+    oppLayers: 0,
+    myStatus: '',
   },
 
   onLoad(query) {
@@ -54,6 +73,7 @@ Page({
       slot: (query && query.slot) || 'p1',
     });
     this._unsubs = [];
+    this._timers = {};
     if (mode === 'local') this.initLocal();
     else this.initOnline();
   },
@@ -61,6 +81,8 @@ Page({
   onUnload() {
     (this._unsubs || []).forEach(fn => fn());
     if (this.data.mode === 'online') socket.onStatusChange = null;
+    Object.keys(this._timers || {}).forEach(k => clearTimeout(this._timers[k]));
+    this._timers = {};
     if (this.local) {
       this.local.destroy();
       this.local = null;
@@ -86,8 +108,7 @@ Page({
     this._unsubs.push(
       socket.on('eventPlayCard', data => {
         if (!data) return;
-        const who = data.actorPid === (this.data.you && this.data.you.pid) ? '你' : '对手';
-        this.pushLog(`${who} 打出「${data.card && data.card.name}」`);
+        this.addDeskCard(data.actorPid, data.card, data.attackPower);
       }),
     );
     this._unsubs.push(
@@ -97,11 +118,24 @@ Page({
       }),
     );
     this._unsubs.push(
+      socket.on('eventTurnEnd', data => {
+        if (data && data.nextRoundCount) this.pushLog(`第 ${data.nextRoundCount} 回合开始`);
+      }),
+    );
+    this._unsubs.push(
       socket.on('eventGameOver', data => {
         if (!data) return;
-        const win = data.winner === this.data.slot || (data.winner !== null && data.winner === this.data.yourPid);
-        this.setData({ gameOver: true, winnerText: win ? '胜利' : '失败' });
-        this.pushLog(`对局结束：${win ? '胜利' : '失败'}`);
+        const myPid = this.data.you ? this.data.you.pid : null;
+        const draw = data.winner === null || data.winner === undefined;
+        const win = !draw && data.winner === myPid;
+        this.setData({ gameOver: true, winnerText: draw ? '平局' : win ? '胜利' : '失败' });
+        this.playOverlay(draw ? 'draw' : win ? 'win' : 'lose');
+      }),
+    );
+    this._unsubs.push(socket.on('eventGameSettlement', data => this.applySettlement(data)));
+    this._unsubs.push(
+      socket.on('eventRoomReset', () => {
+        this.resetLocalView({ keepLog: false });
       }),
     );
     this._unsubs.push(
@@ -149,12 +183,16 @@ Page({
       {
         onRoomState: state => this.applyState(state),
         onEventGameStart: data => {
-          this.pushLog(`对局开始，先手：${data && data.firstPlayerPid === 0 ? '你' : '对手'}`);
+          const firstIsMe = !!data && data.firstPlayerPid === 0;
+          this.pushLog(`对局开始，先手：${firstIsMe ? '你' : '对手'}`);
         },
         onEventPlayCard: data => {
           if (!data) return;
-          const who = data.actorPid === 0 ? '你' : '对手';
-          this.pushLog(`${who} 打出「${data.card && data.card.name}」`);
+          this.addDeskCard(data.actorPid, data.card, data.attackPower);
+          // 单机模式 result 里带完整 message，直接当效果提示用
+          if (data.result && data.result.message) {
+            this.showEffect(data.result.message, this.effectKindOf(data.result));
+          }
         },
         onEventDamage: data => {
           if (data && data.message) this.pushLog(data.message);
@@ -164,15 +202,17 @@ Page({
         },
         onEventTurnEnd: data => {
           if (data && data.message) this.pushLog(data.message);
+          if (data && data.nextRoundCount) this.pushLog(`第 ${data.nextRoundCount} 回合开始`);
+          this.setData({ deskCards: [] });
         },
         onEventGameOver: data => {
-          const win = !!data && data.winner === 0;
           const draw = !!data && data.winner === null;
+          const win = !!data && data.winner === 0;
           this.setData({ gameOver: true, winnerText: draw ? '平局' : win ? '胜利' : '失败' });
-          this.pushLog(`对局结束：${draw ? '平局' : win ? '胜利' : '失败'}`);
+          this.playOverlay(draw ? 'draw' : win ? 'win' : 'lose');
         },
-        onEventGameSettlement: () => {},
-        onEventRoomReset: () => this.setData({ gameOver: false, winnerText: '', logs: [] }),
+        onEventGameSettlement: data => this.applySettlement(data),
+        onEventRoomReset: () => this.resetLocalView({ keepLog: false }),
       },
       user.nickname || '我',
     );
@@ -190,6 +230,10 @@ Page({
       !!you && state.activePid === myPid && state.turnPhase === 'action' && !state.gameOver;
     const defenseNeeded = !!you && state.defensePid === myPid;
     const canEnd = myTurn && !(state.actionEnded && state.actionEnded[myPid]);
+    const pouchGroups = buildPouchGroups(you);
+
+    // 回合变化时清空桌面出牌区
+    const roundChanged = this.data.roundCount !== (state.roundCount || 1);
 
     this.setData({
       started: !!state.started,
@@ -204,17 +248,48 @@ Page({
       canEnd,
       emergency: !!you && state.emergencyHealPid === myPid,
       ultimatePending: !!you && state.ultimateSavePid === myPid,
+      pouchGroups: pouchGroups,
+      pouchReady: hasUsablePouch(pouchGroups),
+      myLayers: totalLayers(you),
+      oppLayers: totalLayers(opp),
+      myStatus: this.buildStatusText(you, state, myPid),
       handCards: ((you && you.handCards) || []).map(c => ({
         ...c,
         categoryText: CATEGORY_TEXT[c.category] || c.category,
         playable: !state.gameOver && (state.activePid === myPid || state.defensePid === myPid),
       })),
       logs: (state.logs || []).slice(-8).reverse(),
+      deskCards: roundChanged ? [] : this.data.deskCards,
       selectedUid:
         this.data.selectedUid && ((you && you.handCards) || []).some(c => c.uid === this.data.selectedUid)
           ? this.data.selectedUid
           : '',
+      // 弹层里的锦囊若已不可用（用掉/血量变化），自动关闭
+      'pouchPanel.visible': this.data.pouchPanel.visible ? hasUsablePouch(pouchGroups) : false,
     });
+
+    // 新获得锦囊时提示一次（打出智者牌、或被孙尚香偷取）
+    let markCount = 0;
+    for (let i = 0; i < pouchGroups.length; i++) markCount += pouchGroups[i].marks.length;
+    if (this._lastMarkCount !== undefined && markCount > this._lastMarkCount) {
+      this.showEffect('获得锦囊 · ' + (pouchGroups[0] ? pouchGroups[0].strategistName : ''), 'normal');
+    }
+    this._lastMarkCount = state.started ? markCount : undefined;
+  },
+
+  /** 我方状态徽标文案（缺血/残血/龟背/鱼鳞） */
+  buildStatusText(you, state, myPid) {
+    if (!you) return '';
+    const tags = [];
+    if (you.hp === 1) tags.push('残血');
+    else if (you.hp === 2) tags.push('缺血');
+    if (state.guiBeiProtectorPid === myPid && state.guiBeiLayers > 0) {
+      tags.push(`龟背 ${state.guiBeiLayers} 层/${state.guiBeiRemainingTurns} 回合`);
+    }
+    if (you.yulin && you.yulin.active) tags.push(`鱼鳞 ${you.yulin.remainingTurns} 回合`);
+    if (you.usedNormalQi) tags.push('补气已用');
+    if (you.usedBigQi) tags.push('大补气已用');
+    return tags.join(' · ');
   },
 
   pushLog(text) {
@@ -222,11 +297,82 @@ Page({
     this.setData({ logs });
   },
 
+  /** 桌面出牌区追加一张牌 */
+  addDeskCard(actorPid, card, attackPower) {
+    const myPid = this.data.you ? this.data.you.pid : null;
+    const item = buildDeskCard(actorPid, card, attackPower, myPid);
+    if (!item) return;
+    this.setData({ deskCards: this.data.deskCards.concat([item]).slice(-DESK_LIMIT) });
+    if (!item.mine) this.pushLog(`对手打出「${item.name}」`);
+  },
+
+  /** 根据效果类型挑飘字配色 */
+  effectKindOf(result) {
+    if (!result) return 'normal';
+    if (result.triggeredUltimate) return 'ultimate';
+    if (result.triggeredReflect) return 'reflect';
+    if (result.triggeredDamage) return 'damage';
+    if (result.triggeredHeal) return 'heal';
+    if (result.triggeredQi) return 'qi';
+    if (result.triggeredCharm) return 'charm';
+    return 'normal';
+  },
+
+  /** 飘字提示（1.6s 后自动消失） */
+  showEffect(text, kind) {
+    if (!text) return;
+    clearTimeout(this._timers.effect);
+    this.setData({ effectVisible: true, effectText: text, effectKind: kind || 'normal' });
+    this._timers.effect = setTimeout(() => this.setData({ effectVisible: false }), 1600);
+  },
+
+  /** 播放胜负过场，结束后自动弹出结算面板 */
+  playOverlay(kind) {
+    clearTimeout(this._timers.overlay);
+    this.setData({ overlay: kind, settleVisible: false, pouchPanel: { visible: false } });
+    this._timers.overlay = setTimeout(() => {
+      this.setData({ settleVisible: true });
+    }, OVERLAY_MS);
+  },
+
+  applySettlement(data) {
+    if (!data) return;
+    const myPid = this.data.you ? this.data.you.pid : 0;
+    const settle = buildSettle(data, myPid);
+    this.setData({ settle: settle });
+    // 没走到过场（例如断线重连回来）也把面板显示出来
+    if (!this.data.overlay) {
+      this.playOverlay(settle.draw ? 'draw' : settle.win ? 'win' : 'lose');
+    }
+  },
+
+  /** 重开局/重置房间：清空本局残留 UI */
+  resetLocalView(opts) {
+    const keepLog = !!(opts && opts.keepLog);
+    this._lastMarkCount = undefined;
+    this.setData({
+      gameOver: false,
+      winnerText: '',
+      overlay: '',
+      settle: null,
+      settleVisible: false,
+      deskCards: [],
+      selectedUid: '',
+      pouchPanel: { visible: false },
+      effectVisible: false,
+      ready: false,
+      logs: keepLog ? this.data.logs : [],
+    });
+  },
+
   // ================= 操作 =================
 
   toast(title) {
     wx.showToast({ title: title || '操作失败', icon: 'none' });
   },
+
+  /** 阻止弹层内部点击冒泡到遮罩 */
+  noop() {},
 
   async onReady() {
     try {
@@ -264,54 +410,205 @@ Page({
     }
   },
 
-  /** 结束行动（单机） */
-  onEndAction() {
-    if (!this.local) return;
-    const r = this.local.endAction();
-    if (!r.ok) this.toast(r.message);
+  // ---------- 锦囊 ----------
+
+  /** 点锦囊标记 → 打开候选牌弹层 */
+  onPouchTap(e) {
+    const ds = e.currentTarget.dataset;
+    const strategistId = ds.strategist;
+    const pouch = ds.pouch;
+    const you = this.data.you;
+    if (!you || !you.pouches) return;
+    const group = you.pouches.filter(p => p.strategistId === strategistId)[0];
+    if (!group) return;
+    const opt = (group.options || []).filter(o => o.pouch === pouch)[0];
+    if (!opt) {
+      this.toast(`${group.strategistName}的${POUCH_FULL[pouch]}当前不可用`);
+      return;
+    }
+    this.setData({
+      pouchPanel: {
+        visible: true,
+        title: `${group.strategistName} · ${opt.pouchName || POUCH_FULL[pouch]}`,
+        strategistId: strategistId,
+        pouch: pouch,
+        choices: opt.choices || [],
+      },
+    });
+  },
+
+  /** 顶部「锦囊」快捷按钮：直接打开第一个可用锦囊 */
+  onQuickPouch() {
+    const hit = firstUsablePouch(this.data.pouchGroups);
+    if (!hit) {
+      this.toast('当前没有可用的锦囊');
+      return;
+    }
+    this.onPouchTap({
+      currentTarget: { dataset: { strategist: hit.strategistId, pouch: hit.pouch } },
+    });
+  },
+
+  onPouchClose() {
+    this.setData({ 'pouchPanel.visible': false });
+  },
+
+  /** 选中候选牌 → 使用锦囊 */
+  async onPouchChoose(e) {
+    const choice = e.currentTarget.dataset.choice;
+    const panel = this.data.pouchPanel;
+    if (!choice) return;
+    this.setData({ 'pouchPanel.visible': false });
+
+    if (this.data.mode === 'local') {
+      const r = this.local.usePouch(panel.strategistId, panel.pouch, choice);
+      if (!r.ok) this.toast(r.message);
+      return;
+    }
+    try {
+      const r = await socket.emit('usePouch', {
+        strategistId: panel.strategistId,
+        pouch: panel.pouch,
+        choice: choice,
+      });
+      if (!r.ok) this.toast((r.data && r.data.error) || '使用失败');
+    } catch (err) {
+      this.toast(err.message || '网络异常');
+    }
+  },
+
+  /** 结束行动（单机 endAction / 联机 readyNextTurn） */
+  async onEndAction() {
+    if (this.data.mode === 'local') {
+      if (!this.local) return;
+      const r = this.local.endAction();
+      if (!r.ok) this.toast(r.message);
+      return;
+    }
+    try {
+      const r = await socket.emit('readyNextTurn', {});
+      if (!r.ok) this.toast((r.data && r.data.error) || '无法结束行动');
+    } catch (e) {
+      this.toast(e.message || '网络异常');
+    }
   },
 
   /** 补气：normal / big / burst */
-  onBonus(e) {
-    if (!this.local) return;
+  async onBonus(e) {
     const type = (e.currentTarget.dataset && e.currentTarget.dataset.type) || 'normal';
-    const r = this.local.useBonus(type);
-    if (!r.ok) this.toast(r.message);
+    if (this.data.mode === 'local') {
+      if (!this.local) return;
+      const r = this.local.useBonus(type);
+      if (!r.ok) this.toast(r.message);
+      return;
+    }
+    try {
+      const r = await socket.emit('useBonus', { type: type });
+      if (!r.ok) this.toast((r.data && r.data.error) || '无法补气');
+    } catch (err) {
+      this.toast(err.message || '网络异常');
+    }
   },
 
   /** 防御阶段：不出防具，直接吃伤害 */
-  onPassDefense() {
-    if (!this.local) return;
-    const r = this.local.confirmDefend();
-    if (!r.ok) this.toast(r.message);
+  async onPassDefense() {
+    if (this.data.mode === 'local') {
+      if (!this.local) return;
+      const r = this.local.confirmDefend();
+      if (!r.ok) this.toast(r.message);
+      return;
+    }
+    try {
+      const r = await socket.emit('confirmDefend', {});
+      if (!r.ok) this.toast((r.data && r.data.error) || '无法放弃防御');
+    } catch (e) {
+      this.toast(e.message || '网络异常');
+    }
   },
 
   /** 紧急救血：放弃 */
-  onGiveUpHeal() {
-    if (!this.local) return;
-    const r = this.local.giveUpHeal();
-    if (!r.ok) this.toast(r.message);
+  async onGiveUpHeal() {
+    if (this.data.mode === 'local') {
+      if (!this.local) return;
+      const r = this.local.giveUpHeal();
+      if (!r.ok) this.toast(r.message);
+      return;
+    }
+    try {
+      const r = await socket.emit('giveUpEmergencyHeal', {});
+      if (!r.ok) this.toast((r.data && r.data.error) || '无法放弃救血');
+    } catch (e) {
+      this.toast(e.message || '网络异常');
+    }
   },
 
   /** 被绝杀击倒：使用急救锦囊 */
-  onUltimatePouch() {
-    if (!this.local) return;
-    const r = this.local.useUltimatePouch();
-    if (!r.ok) this.toast(r.message);
-    else if (r.saved) this.pushLog('急救锦囊生效，抢回一命');
+  async onUltimatePouch() {
+    if (this.data.mode === 'local') {
+      if (!this.local) return;
+      const r = this.local.useUltimatePouch();
+      if (!r.ok) this.toast(r.message);
+      else this.showEffect(r.saved ? '急救锦囊生效，抢回一命' : '丹药无效', 'heal');
+      return;
+    }
+    try {
+      const r = await socket.emit('useUltimatePouch', {});
+      if (!r.ok) {
+        this.toast((r.data && r.data.error) || '无法使用急救锦囊');
+        return;
+      }
+      const saved = r.data && r.data.saved;
+      this.showEffect(saved ? '急救锦囊生效，抢回一命' : '丹药无效', 'heal');
+      // 抽丹后需要单独确认结算（服务端分两步，便于前端做过场）
+      await socket.emit('settleUltimateSave', {});
+    } catch (e) {
+      this.toast(e.message || '网络异常');
+    }
   },
 
-  onGiveUpUltimate() {
-    if (!this.local) return;
-    const r = this.local.giveUpUltimateSave();
-    if (!r.ok) this.toast(r.message);
+  async onGiveUpUltimate() {
+    if (this.data.mode === 'local') {
+      if (!this.local) return;
+      const r = this.local.giveUpUltimateSave();
+      if (!r.ok) this.toast(r.message);
+      return;
+    }
+    try {
+      const r = await socket.emit('giveUpUltimateSave', {});
+      if (!r.ok) this.toast((r.data && r.data.error) || '操作失败');
+    } catch (e) {
+      this.toast(e.message || '网络异常');
+    }
   },
 
-  /** 单机：再来一局 */
-  onRestart() {
-    if (!this.local) return;
-    this.setData({ gameOver: false, winnerText: '', selectedUid: '' });
-    this.local.startGame();
+  /** 结算面板：再来一局 */
+  async onRematch() {
+    if (this.data.mode === 'local') {
+      this.resetLocalView({ keepLog: false });
+      if (this.local) this.local.startGame();
+      return;
+    }
+    try {
+      await socket.emit('prepareNextRound', {});
+      this.resetLocalView({ keepLog: false });
+    } catch (e) {
+      this.toast(e.message || '网络异常');
+    }
+  },
+
+  /** 结算面板：先不打了，回大厅 */
+  async onBackLobby() {
+    if (this.data.mode === 'local') {
+      this.resetLocalView({ keepLog: true });
+      wx.navigateBack({ delta: 1 });
+      return;
+    }
+    try {
+      await socket.emit('leaveGame', {});
+    } catch (e) {
+      /* 忽略 */
+    }
+    wx.navigateBack({ delta: 1 });
   },
 
   async onLeave() {

@@ -1,4 +1,5 @@
 <view class="page">
+  <!-- 顶栏 -->
   <view class="topbar row between">
     <text class="room">{{mode === 'local' ? '单机' : '桌 ' + tableId}} · 第 {{roundCount}} 回合</text>
     <text class="deck">牌库 {{deckCount}}</text>
@@ -10,23 +11,43 @@
   <view class="panel fighter" wx:if="{{opp}}">
     <view class="row between">
       <text class="fighter-name">{{opp.name || '对手'}}</text>
-      <text class="hand-count">手牌 {{opp.handCount}}</text>
+      <view class="row gap">
+        <text class="badge" wx:if="{{oppLayers}}">兵法 {{oppLayers}} 层</text>
+        <text class="hand-count">手牌 {{opp.handCount}}</text>
+      </view>
     </view>
     <view class="stats">
       <text class="stat hp">血 {{opp.hp}}/{{opp.hpMax}}</text>
       <text class="stat qi">气 {{opp.qi}}</text>
+      <text class="stat dim" wx:if="{{opp.yulin.active}}">鱼鳞 {{opp.yulin.remainingTurns}} 回合</text>
     </view>
   </view>
 
-  <!-- 中央状态 -->
-  <view class="center-state">
-    <text wx:if="{{gameOver}}" class="state-text over">{{winnerText || '对局结束'}}</text>
-    <text wx:elif="{{emergency}}" class="state-text warn">血量见底，请打补血牌或放弃</text>
-    <text wx:elif="{{ultimatePending}}" class="state-text warn">被绝杀击倒，可用急救锦囊</text>
-    <text wx:elif="{{waiting}}" class="state-text">等待双方准备…</text>
-    <text wx:elif="{{defenseNeeded}}" class="state-text warn">你被攻击，请出防具</text>
-    <text wx:elif="{{myTurn}}" class="state-text active">轮到你出牌</text>
-    <text wx:else class="state-text">等待对手出牌…</text>
+  <!-- 中央：状态 + 本回合桌面牌 -->
+  <view class="center">
+    <view class="center-state">
+      <text wx:if="{{gameOver}}" class="state-text over">{{winnerText || '对局结束'}}</text>
+      <text wx:elif="{{emergency}}" class="state-text warn">血量见底，请打补血牌或放弃</text>
+      <text wx:elif="{{ultimatePending}}" class="state-text warn">被绝杀击倒，可用急救锦囊</text>
+      <text wx:elif="{{waiting}}" class="state-text">等待双方准备…</text>
+      <text wx:elif="{{defenseNeeded}}" class="state-text warn">你被攻击，请出防具抵挡</text>
+      <text wx:elif="{{myTurn}}" class="state-text active">轮到你出牌</text>
+      <text wx:else class="state-text">等待对手出牌…</text>
+    </view>
+
+    <scroll-view class="desk" scroll-x wx:if="{{deskCards.length}}">
+      <view class="desk-inner">
+        <view
+          class="desk-card {{item.mine ? 'mine' : 'theirs'}} {{item.category}}"
+          wx:for="{{deskCards}}"
+          wx:key="key"
+        >
+          <text class="desk-who">{{item.who}}</text>
+          <text class="desk-name">{{item.name}}</text>
+          <text class="desk-meta">{{item.categoryText}}<text wx:if="{{item.attackPower}}"> · 攻 {{item.attackPower}}</text></text>
+        </view>
+      </view>
+    </scroll-view>
   </view>
 
   <!-- 日志 -->
@@ -39,11 +60,33 @@
   <view class="panel fighter mine" wx:if="{{you}}">
     <view class="row between">
       <text class="fighter-name">{{you.name || '我'}}</text>
-      <text class="hand-count">手牌 {{you.handCount}}</text>
+      <view class="row gap">
+        <text class="badge" wx:if="{{myLayers}}">兵法 {{myLayers}} 层</text>
+        <text class="hand-count">手牌 {{you.handCount}}</text>
+      </view>
     </view>
     <view class="stats">
       <text class="stat hp">血 {{you.hp}}/{{you.hpMax}}</text>
       <text class="stat qi">气 {{you.qi}}</text>
+      <text class="stat dim" wx:if="{{myStatus}}">{{myStatus}}</text>
+    </view>
+
+    <!-- 智者锦囊标记：亮点可点，点开选牌 -->
+    <view class="pouch-row" wx:if="{{pouchGroups.length}}">
+      <block wx:for="{{pouchGroups}}" wx:for-item="group" wx:key="strategistId">
+        <text class="pouch-name">{{group.strategistName}}</text>
+        <view
+          class="pouch-chip {{mark.usable ? 'on' : 'off'}}"
+          wx:for="{{group.marks}}"
+          wx:for-item="mark"
+          wx:key="pouch"
+          data-strategist="{{group.strategistId}}"
+          data-pouch="{{mark.pouch}}"
+          bindtap="onPouchTap"
+        >
+          <text>{{mark.label}}</text>
+        </view>
+      </block>
     </view>
   </view>
 
@@ -59,35 +102,112 @@
         bind:tap="onSelectCard"
       />
     </view>
+    <text class="muted hand-empty" wx:if="{{!handCards.length}}">手牌已空</text>
   </scroll-view>
 
-  <!-- 单机：行动选项 -->
-  <view class="actions row between" wx:if="{{mode === 'local' && !gameOver && !waiting}}">
+  <!-- 防御 / 救血 / 急救 -->
+  <view class="actions row between" wx:if="{{!gameOver && defenseNeeded}}">
+    <text class="hint">选一张防具后点「出牌」，或直接硬吃</text>
+    <button class="btn btn-sm" bindtap="onPassDefense">不出防具</button>
+  </view>
+  <view class="actions row between" wx:if="{{!gameOver && emergency}}">
+    <text class="hint">需要补血牌，手里没有就放弃</text>
+    <view class="row gap">
+      <button class="btn btn-sm {{pouchReady ? 'primary' : ''}}" bindtap="onQuickPouch" wx:if="{{pouchReady}}">用急锦囊</button>
+      <button class="btn btn-sm" bindtap="onGiveUpHeal">放弃救血</button>
+    </view>
+  </view>
+  <view class="actions row between" wx:if="{{!gameOver && ultimatePending}}">
+    <text class="hint">绝杀致死，急锦囊可抢回一命</text>
+    <view class="row gap">
+      <button class="btn btn-sm" bindtap="onGiveUpUltimate">放弃</button>
+      <button class="btn btn-sm primary" bindtap="onUltimatePouch">用急救锦囊</button>
+    </view>
+  </view>
+
+  <!-- 行动操作 -->
+  <view class="action-bar row between" wx:if="{{!gameOver && !waiting}}">
     <button class="btn btn-sm" bindtap="onBonus" data-type="normal" disabled="{{!myTurn || you.usedNormalQi}}">补气</button>
     <button class="btn btn-sm" bindtap="onBonus" data-type="big" disabled="{{!myTurn || you.usedBigQi}}">大补气</button>
+    <button class="btn btn-sm {{pouchReady ? 'primary' : ''}}" bindtap="onQuickPouch" disabled="{{!pouchReady}}">锦囊</button>
     <button class="btn btn-sm" bindtap="onEndAction" disabled="{{!canEnd}}">结束行动</button>
   </view>
 
-  <!-- 单机：防御 / 救血 / 急救 -->
-  <view class="actions row between" wx:if="{{mode === 'local' && !gameOver && defenseNeeded}}">
-    <text class="muted">可用防具抵挡，或用右侧按钮硬吃</text>
-    <button class="btn btn-sm" bindtap="onPassDefense">不出防具</button>
-  </view>
-  <view class="actions row between" wx:if="{{mode === 'local' && !gameOver && emergency}}">
-    <text class="muted">需要补血牌，手里没有就放弃</text>
-    <button class="btn btn-sm" bindtap="onGiveUpHeal">放弃救血</button>
-  </view>
-  <view class="actions row between" wx:if="{{mode === 'local' && !gameOver && ultimatePending}}">
-    <button class="btn btn-sm primary" bindtap="onUltimatePouch">用急救锦囊</button>
-    <button class="btn btn-sm" bindtap="onGiveUpUltimate">放弃</button>
-  </view>
-
-  <!-- 主操作区 -->
+  <!-- 主操作 -->
   <view class="actions row between">
     <button class="btn btn-sm" bindtap="onLeave">离开</button>
     <button class="btn btn-sm primary" wx:if="{{mode !== 'local' && waiting && !ready}}" bindtap="onReady">准备</button>
     <text class="muted" wx:if="{{mode !== 'local' && waiting && ready}}">已准备，等待对手</text>
-    <button class="btn btn-sm primary" wx:if="{{gameOver && mode === 'local'}}" bindtap="onRestart">再来一局</button>
     <button class="btn btn-sm primary" wx:if="{{!waiting && !gameOver}}" bindtap="onPlay" disabled="{{!selectedUid}}">出牌</button>
+  </view>
+
+  <!-- 效果飘字 -->
+  <view class="effect {{effectKind}}" wx:if="{{effectVisible}}">
+    <text class="effect-text">{{effectText}}</text>
+  </view>
+
+  <!-- 锦囊选牌弹层 -->
+  <view class="mask" wx:if="{{pouchPanel.visible}}" bindtap="onPouchClose">
+    <view class="pouch-panel" catchtap="noop">
+      <view class="row between">
+        <text class="pouch-title">{{pouchPanel.title}}</text>
+        <text class="pouch-close" bindtap="onPouchClose">关闭</text>
+      </view>
+      <text class="muted pouch-tip">选择一张加入手牌，该锦囊标记随即消失</text>
+      <view class="pouch-list">
+        <view
+          class="pouch-choice {{item.choice}}"
+          wx:for="{{pouchPanel.choices}}"
+          wx:key="choice"
+          data-choice="{{item.choice}}"
+          bindtap="onPouchChoose"
+        >
+          <text class="choice-name">{{item.name}}</text>
+          <text class="choice-desc">{{item.desc}}</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 胜负过场 -->
+  <view class="overlay {{overlay}}" wx:if="{{overlay && !settleVisible}}">
+    <view class="halo"></view>
+    <view class="petals">
+      <view class="petal" wx:for="{{[1,2,3,4,5,6,7,8]}}" wx:key="*this" style="left: {{index * 12}}%; animation-delay: {{index * 0.12}}s"></view>
+    </view>
+    <view class="seal">{{overlay === 'win' ? '胜' : overlay === 'draw' ? '和' : '败'}}</view>
+    <text class="overlay-title">{{overlay === 'win' ? 'VICTORY' : overlay === 'draw' ? 'DRAW' : 'DEFEAT'}}</text>
+  </view>
+
+  <!-- 结算面板 -->
+  <view class="mask" wx:if="{{settleVisible && settle}}">
+    <view class="settle panel">
+      <text class="settle-title {{settle.win ? 'win' : settle.draw ? 'draw' : 'lose'}}">{{settle.title}}</text>
+      <text class="settle-sub">共 {{settle.rounds}} 回合</text>
+
+      <view class="score-row">
+        <view class="score-item">
+          <text class="score-label">你</text>
+          <text class="score-num mine">{{settle.myScore}}</text>
+        </view>
+        <text class="score-vs">:</text>
+        <view class="score-item">
+          <text class="score-label">对手</text>
+          <text class="score-num">{{settle.oppScore}}</text>
+        </view>
+      </view>
+
+      <view class="settle-rows">
+        <view class="settle-row" wx:for="{{settle.rows}}" wx:key="label">
+          <text class="settle-label">{{item.label}}</text>
+          <text class="settle-value">{{item.value}}</text>
+        </view>
+      </view>
+
+      <view class="settle-actions">
+        <button class="btn btn-sm" bindtap="onBackLobby">回大厅</button>
+        <button class="btn btn-sm primary" bindtap="onRematch">再来一局</button>
+      </view>
+    </view>
   </view>
 </view>
