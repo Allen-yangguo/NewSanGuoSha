@@ -464,6 +464,9 @@ PORT=10000 NODE_ENV=development ADMIN_TOKEN=admin123 npm run start:server
 | `miniprogram/assets/audio/` | 18 个音效 + 24s 循环 BGM（约 282 KB，`npm run gen:audio` 生成后入库） |
 | `scripts/mp/gen-audio.js` | 音效合成器：Karplus-Strong 拨弦 / 编钟泛音 / 甲片金属 / 刀风噪声，纯 Node + ffmpeg |
 | `test/wx-sfx.js` | 音效层测试（素材完整性 + 映射一致性 + 播放/静音/降级/BGM，22 项） |
+| `miniprogram/utils/tip.js` | 分级提示：短文案 toast、长文案 modal（`hint.js` 的排错指引有 40~70 字，toast 会截半句） |
+| `miniprogram/utils/haptic.js` | 触感反馈：受击/轮到我方/结算三档震动，跟随音效开关 |
+| `test/wx-native.js` | 原生能力封装测试（提示分级 + 触感，9 项） |
 | `test/battle-view.js` | 展示逻辑单测 + 真实引擎产出字段校验（14 项） |
 | `test/battle-page-sim.js` | 伪小程序运行时跑页面全流程（开局→锦囊→出牌→结算→再来一局，31 项） |
 | `test/battle-page-online.js` | 联机模式操作 → 事件名/载荷契约（29 项） |
@@ -474,7 +477,7 @@ PORT=10000 NODE_ENV=development ADMIN_TOKEN=admin123 npm run start:server
 
 ```bash
 npm run start:server                 # 起服务端（默认监听 0.0.0.0:3000）
-npm run test:wx                      # 地址解析 + 音效层 + 通道冒烟（自动起 3199 端口）
+npm run test:wx                      # 地址解析 + 原生能力 + 音效层 + 通道冒烟（自动起 3199 端口）
 # 微信开发者工具导入仓库根目录 → 勾选「不校验合法域名」→ 编译
 ```
 
@@ -510,6 +513,25 @@ npm run test:local   # 打包 + 无头跑完整一局人机，验证规则与 AI
 - 与 Web 端同一套引擎：武将/防具/补气/补血/兵法/绝杀/阵法/魅惑/智者，AI 对手、防御响应、紧急救血、绝杀急救全都在
 - 打包时把 `client/src/audio/SoundManager` 换成桩，播放请求转给 `wx.__sgsSfx`，再由 `miniprogram/utils/sfx.js` 播放包内 mp3
 - 产物已 gitignore；改完引擎记得重新 `npm run sync:core`，否则小程序里还是旧逻辑
+
+### 用的是小程序，不是小游戏
+
+`compileType: miniprogram`，WXML/WXSS + `Page()`/`Component()`。两者是互斥的账号类型（同一 AppID 不能既做小程序又做小游戏），小游戏要改用 canvas 全自绘，界面层等于重写。
+
+小游戏真正独占的只有**开放数据域**（好友排行榜/好友托管数据）；本项目排行榜走服务端全局榜，用不上。其余「游戏感」能力在小程序里都有等价物，已经全部接上：
+
+| 能力 | 用在哪 |
+|---|---|
+| 自定义导航栏（按胶囊反推高度） | 对局页合并「返回 / 回合 / 牌库 / 音」，省一行给手牌区 |
+| `wx.setKeepScreenOn` | 对局中常亮，离开恢复 |
+| `wx.vibrateShort` | 受击重震、轮到我方轻震、结算长震（跟随音效开关） |
+| `wx.enableAlertBeforeUnload` | 对局中拦返回/侧滑，防误退 |
+| `open-type="share"` | 结算「晒战绩」（文案带比分）、大厅「邀友」 |
+| `enablePullDownRefresh` | 排行榜下拉刷新 |
+| `wx.getUpdateManager` | 启动检查新版本（体验版迭代频繁） |
+| `wx.onNetworkStatusChange` | 断网/恢复即时提示（WS 心跳要 20s 才知道掉线） |
+
+**没做的**：Worker 跑引擎（AI 已用 `setTimeout` 分段，不阻塞）、canvas 战绩图（先用原生分享覆盖）、`showActionSheet` 替锦囊弹层（只能一行文本，装不下卡牌描述）。
 
 ### 音效（不走 CDN，直接打进主包）
 

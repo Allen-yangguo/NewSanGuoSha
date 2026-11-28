@@ -15,13 +15,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // ===== wx 桩 =====
 const calls = [];
 const storage = new Map();
+const screens = { keep: [], guard: [], vib: [] };
+let modalConfirm = true;
+
 global.wx = {
   getStorageSync: k => (storage.has(k) ? storage.get(k) : ''),
   setStorageSync: (k, v) => storage.set(k, v),
   removeStorageSync: k => storage.delete(k),
   showToast: () => {},
-  showModal: () => {},
+  showModal: o => {
+    if (o && typeof o.success === 'function') o.success({ confirm: modalConfirm, cancel: !modalConfirm });
+  },
   navigateBack: () => {},
+  getWindowInfo: () => ({ statusBarHeight: 47, windowWidth: 375, windowHeight: 812 }),
+  getMenuButtonBoundingClientRect: () => ({ top: 51, right: 368, bottom: 83, left: 281, width: 87, height: 32 }),
+  setKeepScreenOn: o => screens.keep.push(!!(o && o.keepScreenOn)),
+  enableAlertBeforeUnload: () => screens.guard.push('on'),
+  disableAlertBeforeUnload: () => screens.guard.push('off'),
+  vibrateShort: o => screens.vib.push(o && o.type),
 };
 
 // ===== 假 socket：记录所有 emit =====

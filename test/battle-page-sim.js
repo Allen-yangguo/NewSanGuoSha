@@ -20,15 +20,29 @@ const toasts = [];
 const modals = [];
 let navigatedBack = 0;
 
+// 原生能力调用记录（导航栏尺寸 / 常亮 / 返回拦截 / 震动）
+const screens = { keep: [], guard: [], vib: [] };
+let modalConfirm = true;
+
 global.wx = {
   getStorageSync: k => (storage.has(k) ? storage.get(k) : ''),
   setStorageSync: (k, v) => storage.set(k, v),
   removeStorageSync: k => storage.delete(k),
   showToast: o => toasts.push(o && o.title),
-  showModal: o => modals.push(o),
+  showModal: o => {
+    modals.push(o);
+    if (o && typeof o.success === 'function') o.success({ confirm: modalConfirm, cancel: !modalConfirm });
+  },
   navigateBack: () => {
     navigatedBack += 1;
   },
+  // iPhone X 尺寸：状态栏 47，胶囊 51~83（高 32）
+  getWindowInfo: () => ({ statusBarHeight: 47, windowWidth: 375, windowHeight: 812 }),
+  getMenuButtonBoundingClientRect: () => ({ top: 51, right: 368, bottom: 83, left: 281, width: 87, height: 32 }),
+  setKeepScreenOn: o => screens.keep.push(!!(o && o.keepScreenOn)),
+  enableAlertBeforeUnload: () => screens.guard.push('on'),
+  disableAlertBeforeUnload: () => screens.guard.push('off'),
+  vibrateShort: o => screens.vib.push(o && o.type),
 };
 
 // ===== 最小 Page 桩 =====
@@ -83,6 +97,16 @@ function check(name, cond, extra) {
   check('拿到手牌', Array.isArray(page.data.handCards) && page.data.handCards.length > 0, page.data.handCards.length);
   check('手牌带类别文案', !!page.data.handCards[0] && !!page.data.handCards[0].categoryText, page.data.handCards[0] && page.data.handCards[0].categoryText);
   check('面板血量字段就绪', page.data.you && page.data.you.hpMax === 12, page.data.you && page.data.you.hp);
+
+  console.log('\n=== 1b. 小程序原生能力 ===');
+  // 状态栏 47 + 行高 (51-47)*2+32 = 40 → 总高 87
+  check('导航栏高度按胶囊反推（47 + 40）', page.data.navTop === 47 && page.data.navTotal === 87,
+    { top: page.data.navTop, total: page.data.navTotal });
+  check('右侧给胶囊让位（375-281+8 = 102）', page.data.navGap === 102, page.data.navGap);
+  check('进对局开启屏幕常亮', screens.keep[0] === true, screens.keep);
+  check('开局后启用返回拦截', screens.guard.indexOf('on') >= 0, screens.guard);
+  const share = page.onShareAppMessage();
+  check('分享落到大厅而非半场对局', share.path === '/pages/index/index', share.path);
 
   console.log('\n=== 2. 造缺血局面 → 锦囊三选一 ===');
   const eng = page.local.engine;
@@ -151,6 +175,9 @@ function check(name, cond, extra) {
   await sleep(2000);
   check('过场结束自动弹结算', page.data.settleVisible === true);
   check('结算标题正确', page.data.settle && page.data.settle.title === '胜利', page.data.settle && page.data.settle.title);
+  const winShare = page.onShareAppMessage();
+  check('结算分享带比分与回合数', /胜利/.test(winShare.title) && /:\s-?\d+/.test(winShare.title) && /回合/.test(winShare.title), winShare.title);
+  check('结算后解除返回拦截', screens.guard[screens.guard.length - 1] === 'off', screens.guard);
   check('结算明细为 6 行', page.data.settle && page.data.settle.rows.length === 6);
   check('结算含双方分数', page.data.settle && typeof page.data.settle.myScore === 'number' &&
     typeof page.data.settle.oppScore === 'number', page.data.settle && [page.data.settle.myScore, page.data.settle.oppScore]);
@@ -167,6 +194,7 @@ function check(name, cond, extra) {
   console.log('\n=== 5. 收尾 ===');
   page.onUnload();
   check('卸载后本地引擎已释放', page.local === null);
+  check('离开后关闭屏幕常亮', screens.keep[screens.keep.length - 1] === false, screens.keep);
   check('未出现异常弹窗', modals.length === 0, modals.map(m => m.title));
 
   console.log(`\n通过：${passed} · 失败：${failures.length}`);

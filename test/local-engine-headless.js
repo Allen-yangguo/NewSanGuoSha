@@ -85,6 +85,21 @@ function pick(hand, categories, qi) {
   return hand.find(c => categories.indexOf(c.category) >= 0 && (c.cost || 0) <= qi);
 }
 
+/**
+ * 结束行动
+ *
+ * 驱动按「最后收到的状态」决策，可能比引擎慢一拍：上一张牌刚把血打空，
+ * 引擎已经切到「等待紧急救血」，这时再 endAction 会被拒。
+ * 这不是 bug，交给下一轮（会走紧急救血/防御分支）即可。
+ */
+function tryEndAction() {
+  const r = engine.endAction();
+  if (!r.ok && /救血|防御|等待/.test(r.message || '')) return 'wait';
+  assert.ok(r.ok, '结束行动应成功：' + r.message);
+  stats.ends += 1;
+  return 'endAction';
+}
+
 /** 人类玩家的一步决策 */
 function actOnce() {
   const s = latest;
@@ -135,12 +150,7 @@ function actOnce() {
     const hand = (s.you && s.you.handCards) || [];
     const qi = (s.you && s.you.qi) || 0;
     let card = pick(hand, PLAYABLE, qi);
-    if (!card) {
-      const r = engine.endAction();
-      assert.ok(r.ok, '结束行动应成功：' + r.message);
-      stats.ends += 1;
-      return 'endAction';
-    }
+    if (!card) return tryEndAction();
     const r = engine.playCard(card.uid);
     if (!r.ok) {
       // 个别牌型在该阶段不可主动打出（如阵法需条件），换一张或直接结束
@@ -150,9 +160,7 @@ function actOnce() {
         stats.plays += 1;
         return 'play';
       }
-      engine.endAction();
-      stats.ends += 1;
-      return 'endAction';
+      return tryEndAction();
     }
     stats.plays += 1;
     return 'play';

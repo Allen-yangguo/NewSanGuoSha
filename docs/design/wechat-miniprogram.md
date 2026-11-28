@@ -55,6 +55,30 @@
 | B. Taro 4 + Vue3 | 编译到小程序，复用 `.vue` | ~100% | 50~70% | CSS 子集、无内联 `<svg>`、动画重写、构建链多一层、调试体验差 | 同上 |
 | C. 微信小游戏（Cocos） | 复用仓库里 `assets/scripts/cocos` 适配层 | ~100% | 0% | canvas 全量重画，工作量最大 | 小游戏（正规游戏发行） |
 
+### 2.1 为什么是「小程序」而不是「小游戏」
+
+这两者是**互斥的账号类型**（注册时确定，同一个 AppID 不能既是小程序又是小游戏），运行时、入口、UI 技术栈完全不同：
+
+| | 小程序（本项目） | 小游戏 |
+|---|---|---|
+| 配置 | `compileType: miniprogram`，`app.json` + 页面 | `compileType: game`，单 `game.js` |
+| 界面 | WXML/WXSS，系统渲染，flex/滚动/文本换行开箱可用 | 全 canvas 自绘（或 Cocos/Laya/Unity 导出） |
+| 主包上限 | 2 MB | 4 MB |
+| 触控 | `bindtap` / `catchtap` / 手势 | 只有 `wx.onTouchStart/Move/End` |
+| 独有能力 | 原生导航栏、下拉刷新、分享卡片、页面栈 | **开放数据域**（好友头像昵称、好友排行、托管数据） |
+| 广告 | 流量主 Banner / 激励视频 | 激励视频更成熟 |
+
+小游戏真正独占、小程序拿不到的只有**开放数据域关系链**（好友排行榜、好友托管数据）。而本项目的排行榜是**服务端全局榜**（`/api/leaderboard?type=score|active`），不依赖关系链，这块需求小程序完全覆盖。
+
+不转小游戏的四条理由：
+
+1. **UI 成本**：大厅列表、结算六项明细、锦囊三选一弹层、手牌横向滚动、长文本换行——WXML 几十行的事，canvas 里要自己实现布局、滚动、裁剪与命中测试，等于重写整个表现层（现有 2683 行引擎产物之外还要再加一套 UI 框架）。
+2. **合规不降反升**：小程序的游戏类目同样要版号；小游戏的游戏类目审核更严（休闲类也要版号），且需单独的游戏资质。转过去并不能绕开第 1 节那堆前置条件。
+3. **性能不是瓶颈**：包体 636 KB、AI 用 `setTimeout` 分段思考（300~600 ms）不阻塞渲染。小游戏的优势是 60fps 全屏自绘，对回合制卡牌是负收益。
+4. **音效动机已消失**：小游戏主包 4 MB 确实能直接塞下 Web 那套 2.8 MB 音效，但已用程序化合成压到 282 KB（见 12.1），这条不再成立。
+
+> 只有在「主打好友排行 + 分享裂变」时，开放数据域才值得付出转形态的代价。纯对局玩法，小程序是更优解。
+
 **推荐 A**，理由：
 
 - 这个项目的 UI 是**卡片布局 + CSS 动画**，WXSS 能承接绝大部分；B 省下的那点 CSS，抵不过 Taro 的兼容坑和构建复杂度
@@ -253,6 +277,7 @@ miniprogram/
 | 对局界面（完整版） | ✅ M3 | 锦囊三选一弹层（缺/残/急按血量与阶段解锁）、桌面出牌区、魅惑/伤害效果飘字、胜负过场（胜/败/和 + 光晕 + 金片）、结算面板（双方总分 + 六项明细 + 再来一局）；展示逻辑抽到 `miniprogram/utils/battle-view.js`，配 74 项单测 |
 | 引擎复用（单机） | ✅ M2 | `npm run sync:core` 用 esbuild 把 core + localEngine 打成 `miniprogram/core/localEngine.js`（约 100 KB，target es2017）；大厅「单机对战」直接跑本地引擎，断网可玩；`npm run test:local` 无头跑完整一局人机 |
 | 音效系统 | ✅ | `scripts/mp/gen-audio.js` 程序化合成 18 个音效 + 24s 循环 BGM（纯 Node + ffmpeg，产物入库）；`miniprogram/utils/sfx.js` 负责播放/节流/静音/BGM 生命周期；`utils/battle-sfx.js` 让联机事件与引擎的 `sfxForCard` 同口径；大厅与对局页各有开关；`npm run test:wxsfx` 22 项 |
+| 小程序原生能力 | ✅ | 自定义导航栏（合并原顶栏，省一行）、屏幕常亮、震动反馈、返回拦截、分享、下拉刷新、版本更新、网络状态；`utils/tip.js` 分级提示 + `utils/haptic.js` 触感；`npm run test:wxnative` 9 项 |
 | 体验版上传 | ⏳ | 需要 AppID 与开发者工具 |
 
 ### 12.1 音效：为什么没有沿用 Web 端那套 mp3
@@ -275,7 +300,31 @@ Web 端的 15 个 mp3 + bgm.wav 共 2.8 MB，超过主包 2 MB 上限；走 CDN 
 - BGM 只在对局页放：`onLoad/onShow` 起，`onHide` 挂起（保留进度），`onUnload` 停；来电中断走 `onAudioInterruptionBegin`
 - 开关分别持久化（`sgsSfx` / `sgsBgm`）
 
-### 12.2 联机地址的三种形态
+### 12.2 用上了哪些原生能力，哪些故意不用
+
+小程序的价值一半在组件，一半在这些「只有宿主才做得到」的能力上。逐条过了一遍，凡是能和 Web 端体验拉开差距的都接了：
+
+| 能力 | 用在哪 | 为什么不用「自绘/第三方」 | 不支持时 |
+|---|---|---|---|
+| `navigationStyle: custom` + `getMenuButtonBoundingClientRect` | 对局页导航行：`‹ 返回 / 连接点 / 桌 3 · 第 5 回合 / 牌库 45 / 音` | 原生标题栏只能写「对局」，回合与牌库还得再占一行；合并后白得 64rpx 给手牌区。高度按胶囊上下留白反推，不写死 44px | 回退 44px 行高 |
+| `wx.setKeepScreenOn` | 进对局常亮，离开恢复 | 等对手出牌可能十几秒，息屏就断了节奏 | 静默跳过 |
+| `wx.vibrateShort` | 受击 heavy、轮到我方 light、结算 heavy | 静音/口袋场景唯一的反馈通道；跟随音效开关，关音效就不震 | `fail` 吞掉 |
+| `wx.enableAlertBeforeUnload` | 对局中拦返回/侧滑 | 侧滑手势不经过页面事件，自绘弹层拦不住；结算与开局前自动放行 | 静默跳过 |
+| `open-type="share"` + `onShareAppMessage` | 结算面板「晒战绩」、大厅「邀友」 | 原生按钮直接唤起转发面板，不用先调 API 再兜底 | 无 |
+| `enablePullDownRefresh` | 战绩/排行榜 | 榜单实时变动，手势比找按钮自然 | 无 |
+| `wx.getUpdateManager` | 启动检查新版本 | 体验版迭代频繁，用户不会主动杀进程 | 静默跳过 |
+| `wx.onNetworkStatusChange` | 断网/恢复提示 | WS 心跳要 20s 才判定掉线，这期间玩家只觉得「点了没反应」；网络事件近乎即时 | 静默跳过 |
+| `wx.showModal`（editable） | 大厅改服务器地址 | 内测期改地址不用重传体验版 | 无 |
+
+**明确不做的几项**（评估过，收益不抵成本）：
+
+- **Worker 跑引擎**：AI 决策是 `setTimeout` 分段 + 单步计算，实测不阻塞渲染；搬进 Worker 要处理结构化克隆与状态同步，风险大于收益。
+- **canvas 战绩分享图**：要自绘字体、排版、二维码，还得处理 `canvasToTempFilePath` 的时机；先用「原生分享 + 文案带比分」覆盖。
+- **`wx.showActionSheet` 替锦囊弹层**：它只能显示一行文本，而锦囊候选要带 `desc`（「八卦阵 · 抵挡一次攻击」），信息量不够。
+- **`chooseAvatar` + `type="nickname"`**：需要服务端加资料更新接口与内容安全检测，等有正式 AppID 再做。
+- **`wx.getSystemInfoSync`**：已废弃，统一用 `getWindowInfo`，并对老基础库做回退。
+
+### 12.3 联机地址的三种形态
 
 微信对小程序网络有硬性限制：域名必须 https/wss 且已 ICP 备案，不能填 IP 或 localhost；但**局域网 IP 自基础库 2.4.0 起被豁免**。据此确定三档：
 
