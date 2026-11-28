@@ -15,7 +15,7 @@ const { CATEGORY_TEXT, POUCH_FULL, buildPouchGroups, hasUsablePouch, firstUsable
 
 const DESK_LIMIT = 8;
 /** 过场动画时长（ms），播完再显示结算面板 */
-const OVERLAY_MS = 1500;
+const OVERLAY_MS = 1800;
 
 Page({
   data: {
@@ -258,7 +258,7 @@ Page({
         categoryText: CATEGORY_TEXT[c.category] || c.category,
         playable: !state.gameOver && (state.activePid === myPid || state.defensePid === myPid),
       })),
-      logs: (state.logs || []).slice(-8).reverse(),
+      logs: (state.logs || []).slice(-4).reverse(),
       deskCards: roundChanged ? [] : this.data.deskCards,
       selectedUid:
         this.data.selectedUid && ((you && you.handCards) || []).some(c => c.uid === this.data.selectedUid)
@@ -293,7 +293,7 @@ Page({
   },
 
   pushLog(text) {
-    const logs = [text].concat(this.data.logs).slice(0, 8);
+    const logs = [text].concat(this.data.logs).slice(0, 4);
     this.setData({ logs });
   },
 

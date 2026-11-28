@@ -105,40 +105,43 @@
     <text class="muted hand-empty" wx:if="{{!handCards.length}}">手牌已空</text>
   </scroll-view>
 
-  <!-- 防御 / 救血 / 急救 -->
-  <view class="actions row between" wx:if="{{!gameOver && defenseNeeded}}">
-    <text class="hint">选一张防具后点「出牌」，或直接硬吃</text>
-    <button class="btn btn-sm" bindtap="onPassDefense">不出防具</button>
-  </view>
-  <view class="actions row between" wx:if="{{!gameOver && emergency}}">
-    <text class="hint">需要补血牌，手里没有就放弃</text>
-    <view class="row gap">
-      <button class="btn btn-sm {{pouchReady ? 'primary' : ''}}" bindtap="onQuickPouch" wx:if="{{pouchReady}}">用急锦囊</button>
-      <button class="btn btn-sm" bindtap="onGiveUpHeal">放弃救血</button>
+  <!-- 底部固定操作区：小屏也不会被手牌挤到屏幕外 -->
+  <view class="bottom-bar">
+    <!-- 防御 / 救血 / 急救 -->
+    <view class="actions row between" wx:if="{{!gameOver && defenseNeeded}}">
+      <text class="hint">选一张防具后点「出牌」，或直接硬吃</text>
+      <button class="btn btn-sm" bindtap="onPassDefense">不出防具</button>
     </view>
-  </view>
-  <view class="actions row between" wx:if="{{!gameOver && ultimatePending}}">
-    <text class="hint">绝杀致死，急锦囊可抢回一命</text>
-    <view class="row gap">
-      <button class="btn btn-sm" bindtap="onGiveUpUltimate">放弃</button>
-      <button class="btn btn-sm primary" bindtap="onUltimatePouch">用急救锦囊</button>
+    <view class="actions row between" wx:if="{{!gameOver && emergency}}">
+      <text class="hint">需要补血牌，手里没有就放弃</text>
+      <view class="row gap">
+        <button class="btn btn-sm {{pouchReady ? 'primary' : ''}}" bindtap="onQuickPouch" wx:if="{{pouchReady}}">用急锦囊</button>
+        <button class="btn btn-sm" bindtap="onGiveUpHeal">放弃救血</button>
+      </view>
     </view>
-  </view>
+    <view class="actions row between" wx:if="{{!gameOver && ultimatePending}}">
+      <text class="hint">绝杀致死，急锦囊可抢回一命</text>
+      <view class="row gap">
+        <button class="btn btn-sm" bindtap="onGiveUpUltimate">放弃</button>
+        <button class="btn btn-sm primary" bindtap="onUltimatePouch">用急救锦囊</button>
+      </view>
+    </view>
 
-  <!-- 行动操作 -->
-  <view class="action-bar row between" wx:if="{{!gameOver && !waiting}}">
-    <button class="btn btn-sm" bindtap="onBonus" data-type="normal" disabled="{{!myTurn || you.usedNormalQi}}">补气</button>
-    <button class="btn btn-sm" bindtap="onBonus" data-type="big" disabled="{{!myTurn || you.usedBigQi}}">大补气</button>
-    <button class="btn btn-sm {{pouchReady ? 'primary' : ''}}" bindtap="onQuickPouch" disabled="{{!pouchReady}}">锦囊</button>
-    <button class="btn btn-sm" bindtap="onEndAction" disabled="{{!canEnd}}">结束行动</button>
-  </view>
+    <!-- 行动操作 -->
+    <view class="action-bar row between" wx:if="{{!gameOver && !waiting}}">
+      <button class="btn btn-sm" bindtap="onBonus" data-type="normal" disabled="{{!myTurn || you.usedNormalQi}}">补气</button>
+      <button class="btn btn-sm" bindtap="onBonus" data-type="big" disabled="{{!myTurn || you.usedBigQi}}">大补气</button>
+      <button class="btn btn-sm {{pouchReady ? 'primary' : ''}}" bindtap="onQuickPouch" disabled="{{!pouchReady}}">锦囊</button>
+      <button class="btn btn-sm" bindtap="onEndAction" disabled="{{!canEnd}}">结束行动</button>
+    </view>
 
-  <!-- 主操作 -->
-  <view class="actions row between">
-    <button class="btn btn-sm" bindtap="onLeave">离开</button>
-    <button class="btn btn-sm primary" wx:if="{{mode !== 'local' && waiting && !ready}}" bindtap="onReady">准备</button>
-    <text class="muted" wx:if="{{mode !== 'local' && waiting && ready}}">已准备，等待对手</text>
-    <button class="btn btn-sm primary" wx:if="{{!waiting && !gameOver}}" bindtap="onPlay" disabled="{{!selectedUid}}">出牌</button>
+    <!-- 主操作 -->
+    <view class="actions row between">
+      <button class="btn btn-sm" bindtap="onLeave">离开</button>
+      <button class="btn btn-sm primary grow" wx:if="{{mode !== 'local' && waiting && !ready}}" bindtap="onReady">准备</button>
+      <text class="muted" wx:if="{{mode !== 'local' && waiting && ready}}">已准备，等待对手</text>
+      <button class="btn btn-sm primary grow" wx:if="{{!waiting && !gameOver}}" bindtap="onPlay" disabled="{{!selectedUid}}">出牌</button>
+    </view>
   </view>
 
   <!-- 效果飘字 -->

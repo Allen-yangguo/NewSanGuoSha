@@ -138,7 +138,7 @@ function check(name, cond, extra) {
   check('过场时结算面板尚未出现', page.data.settleVisible === false);
   check('胜者文案为胜利', page.data.winnerText === '胜利', page.data.winnerText);
 
-  await sleep(1700);
+  await sleep(2000);
   check('过场结束自动弹结算', page.data.settleVisible === true);
   check('结算标题正确', page.data.settle && page.data.settle.title === '胜利', page.data.settle && page.data.settle.title);
   check('结算明细为 6 行', page.data.settle && page.data.settle.rows.length === 6);

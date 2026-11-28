@@ -241,7 +241,7 @@ function makeState(overrides) {
   check('联机结算先把分数存起来', page.data.settle && page.data.settle.title === '胜利');
   check('联机结算分数取自 myPid', page.data.settle.myScore === 120 && page.data.settle.oppScore === -20);
   check('结算触发胜利过场', page.data.overlay === 'win', page.data.overlay);
-  await sleep(1600);
+  await sleep(2000);
   check('过场结束后弹出结算面板', page.data.settleVisible === true);
 
   await page.onRematch();
