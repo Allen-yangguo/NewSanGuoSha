@@ -2,6 +2,8 @@ const auth = require('../../utils/auth');
 const socket = require('../../utils/socket');
 const cfg = require('../../utils/config');
 const sfx = require('../../utils/sfx');
+const tip = require('../../utils/tip');
+const haptic = require('../../utils/haptic');
 
 Page({
   data: {
@@ -32,6 +34,23 @@ Page({
     };
     this.syncServerInfo();
     this.bootstrap();
+    // 大厅是分享落点：显式打开转发按钮与朋友圈入口
+    if (typeof wx.showShareMenu === 'function') {
+      wx.showShareMenu({ menus: ['shareAppMessage', 'shareTimeline'], fail: () => {} });
+    }
+  },
+
+  /** 转发给好友：落点是干净的大厅，不是某个半场对局 */
+  onShareAppMessage() {
+    return {
+      title: '三国卡牌对战 · 1V1 对决，单机也能玩',
+      path: '/pages/index/index',
+    };
+  },
+
+  /** 分享到朋友圈 */
+  onShareTimeline() {
+    return { title: '三国卡牌对战 · 吞食天地 1V1' };
   },
 
   onShow() {
@@ -103,12 +122,12 @@ Page({
       const name = (this.data.user && this.data.user.nickname) || '';
       const r = await socket.emit('sitDown', { tableId: Number(table), slot, name });
       if (!r.ok) {
-        wx.showToast({ title: (r.data && r.data.error) || '入座失败', icon: 'none' });
+        tip.tip((r.data && r.data.error) || '入座失败');
         return;
       }
       wx.navigateTo({ url: `/pages/battle/battle?tableId=${table}&slot=${slot}` });
     } catch (err) {
-      wx.showToast({ title: err.message || '网络异常', icon: 'none' });
+      tip.err(err, '网络异常');
     } finally {
       this.setData({ sitting: false });
     }
@@ -130,14 +149,14 @@ Page({
         if (!res.confirm) return;
         const input = String(res.content === undefined ? '' : res.content).trim();
         if (!input) {
-          wx.showToast({ title: '地址不能为空', icon: 'none' });
+          tip.tip('地址不能为空');
           return;
         }
         if (input === current) return;
         try {
           cfg.setHost(input);
         } catch (err) {
-          wx.showToast({ title: err.message, icon: 'none' });
+          tip.err(err, '地址格式不对');
           return;
         }
         this.applyServerChange();
@@ -152,7 +171,7 @@ Page({
     this.setData({ user: null, tables: [], error: '' });
     this.syncServerInfo();
     const info = cfg.describe();
-    wx.showToast({ title: `已切换到 ${info.host}`, icon: 'none' });
+    tip.tip(`已切换到 ${info.host}`);
     this.bootstrap();
   },
 
@@ -172,7 +191,7 @@ Page({
   onToggleBgm() {
     const on = sfx.toggleBgm();
     this.setData({ bgmOn: on });
-    wx.showToast({ title: on ? '对局中将播放音乐' : '已关闭音乐', icon: 'none' });
+    tip.tip(on ? '对局中将播放音乐' : '已关闭音乐');
   },
 
   /** 单机：不进服务端，直接开本地引擎 */
@@ -182,7 +201,8 @@ Page({
 
   onRefresh() {
     this.refreshTables();
-    wx.showToast({ title: '已刷新', icon: 'none' });
+    haptic.light();
+    tip.tip('已刷新');
   },
 
   onRecord() {

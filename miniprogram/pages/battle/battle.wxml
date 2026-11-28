@@ -1,12 +1,17 @@
-<view class="page">
-  <!-- 顶栏 -->
-  <view class="topbar row between">
-    <text class="room">{{mode === 'local' ? '单机' : '桌 ' + tableId}} · 第 {{roundCount}} 回合</text>
-    <text class="deck">牌库 {{deckCount}}</text>
-    <text class="conn {{connected ? 'on' : 'off'}}" wx:if="{{mode !== 'local'}}">{{connected ? '已连接' : '重连中'}}</text>
-    <text class="conn on" wx:else>人机对战</text>
+<!-- 自定义导航栏：把原生标题栏让出来的那一行，用来放回合/牌库/连接状态 -->
+<view class="navbar" style="padding-top: {{navTop}}px; height: {{navTotal}}px; padding-right: {{navGap}}px;">
+  <view class="nav-row">
+    <view class="nav-back" bindtap="onLeave" hover-class="nav-back-on">‹</view>
+    <view class="conn-dot {{connected ? 'on' : 'off'}}" wx:if="{{mode !== 'local'}}"></view>
+    <view class="conn-dot local" wx:else></view>
+    <text class="nav-title">{{mode === 'local' ? '单机' : '桌 ' + tableId}} · 第 {{roundCount}} 回合</text>
+    <view class="nav-space"></view>
+    <text class="nav-deck">牌库 {{deckCount}}</text>
     <text class="sound {{soundOn ? 'on' : 'off'}}" catchtap="onToggleSound">{{soundOn ? '音' : '静'}}</text>
   </view>
+</view>
+
+<view class="page" style="padding-top: {{navTotal + 10}}px;">
 
   <!-- 对手 -->
   <view class="panel fighter" wx:if="{{opp}}">
@@ -53,7 +58,7 @@
 
   <!-- 日志 -->
   <view class="panel logs">
-    <text class="log-line" wx:for="{{logs}}" wx:key="*this">{{item}}</text>
+    <text class="log-line" wx:for="{{logs}}" wx:key="id">{{item.text}}</text>
     <text class="muted log-line" wx:if="{{!logs.length}}">暂无战报</text>
   </view>
 
@@ -210,6 +215,7 @@
 
       <view class="settle-actions">
         <button class="btn btn-sm" bindtap="onBackLobby">回大厅</button>
+        <button class="btn btn-sm" open-type="share">晒战绩</button>
         <button class="btn btn-sm primary" bindtap="onRematch">再来一局</button>
       </view>
     </view>

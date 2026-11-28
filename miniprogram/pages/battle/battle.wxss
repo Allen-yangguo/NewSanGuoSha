@@ -5,23 +5,82 @@
   padding: 20rpx 20rpx 190rpx;
 }
 
-/* ===== 顶栏 ===== */
-.topbar {
-  font-size: 24rpx;
-  color: var(--text-dim);
-  padding: 8rpx 4rpx 16rpx;
+/* ===== 自定义导航栏（替代原生标题栏 + 原顶栏两行） ===== */
+.navbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  background: rgba(26, 20, 16, 0.97);
+  border-bottom: 1rpx solid #30261a;
 }
 
-.room {
+.nav-row {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 20rpx 0 12rpx;
+}
+
+/* 返回热区给足 88rpx，手指好按；字符用「‹」比图标省一个资源位 */
+.nav-back {
+  width: 60rpx;
+  height: 100%;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 48rpx;
+  color: var(--text-dim);
+  margin-right: 4rpx;
+}
+
+.nav-back-on {
   color: var(--gold);
 }
 
-.conn.on {
-  color: var(--green);
+.conn-dot {
+  width: 12rpx;
+  height: 12rpx;
+  border-radius: 50%;
+  margin-right: 12rpx;
+  flex: none;
 }
 
-.conn.off {
-  color: var(--red);
+.conn-dot.on {
+  background: var(--green);
+  box-shadow: 0 0 8rpx rgba(79, 157, 105, 0.8);
+}
+
+.conn-dot.off {
+  background: var(--red);
+}
+
+.conn-dot.local {
+  background: var(--gold-dim);
+}
+
+.nav-title {
+  font-size: 26rpx;
+  color: var(--gold);
+  letter-spacing: 1rpx;
+  max-width: 320rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.nav-space {
+  flex: 1;
+}
+
+.nav-deck {
+  font-size: 22rpx;
+  color: var(--text-dim);
+  margin-right: 16rpx;
+  flex: none;
 }
 
 /* 顶栏音效开关：40rpx 小方块，不挤占版面 */
@@ -668,4 +727,6 @@
 
 .settle-actions .btn {
   flex: 1;
+  padding: 0 12rpx;
+  white-space: nowrap;
 }

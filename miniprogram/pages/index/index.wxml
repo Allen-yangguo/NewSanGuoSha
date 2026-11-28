@@ -38,6 +38,7 @@
       <view class="row">
         <button class="btn btn-sm" bindtap="onRecord">战绩</button>
         <button class="btn btn-sm" bindtap="onRefresh">刷新</button>
+        <button class="btn btn-sm" open-type="share">邀友</button>
       </view>
     </view>
 

@@ -9,6 +9,8 @@
 const socket = require('../../utils/socket');
 const storage = require('../../utils/storage');
 const sfx = require('../../utils/sfx');
+const haptic = require('../../utils/haptic');
+const tip = require('../../utils/tip');
 const battleSfx = require('../../utils/battle-sfx');
 
 const view = require('../../utils/battle-view');
@@ -18,6 +20,58 @@ const { CATEGORY_TEXT, POUCH_FULL, buildPouchGroups, hasUsablePouch, firstUsable
 const DESK_LIMIT = 8;
 /** 过场动画时长（ms），播完再显示结算面板 */
 const OVERLAY_MS = 1800;
+
+/**
+ * 自定义导航栏尺寸
+ *
+ * 原生导航栏固定 44px + 状态栏，标题只能写「对局」，回合/牌库/连接状态还得再占一行。
+ * 改成 custom 之后把这几项合并进导航行，等于白得一行给手牌区。
+ * 高度按胶囊按钮反推（rect.top 与状态栏的间距上下对称），换机型不会错位。
+ */
+function computeNavMetrics() {
+  let win = {};
+  try {
+    win = (typeof wx.getWindowInfo === 'function' && wx.getWindowInfo()) ||
+      (typeof wx.getSystemInfoSync === 'function' && wx.getSystemInfoSync()) || {};
+  } catch (e) {
+    win = {};
+  }
+  const statusBarHeight = win.statusBarHeight || 20;
+  const winWidth = win.windowWidth || 375;
+  let rowHeight = 44;
+  let gapRight = 12;
+  let rect = null;
+  try {
+    if (typeof wx.getMenuButtonBoundingClientRect === 'function') rect = wx.getMenuButtonBoundingClientRect();
+  } catch (e) {
+    rect = null;
+  }
+  if (rect && rect.height && rect.top) {
+    // 胶囊上下留白相等 → 用间距反推行高，避免写死 44 在大刘海机上偏
+    rowHeight = (rect.top - statusBarHeight) * 2 + rect.height;
+    // 让位以胶囊「左边缘」为准（不是右边缘）：右侧整块 87px 是微信自己的地盘
+    gapRight = Math.max(winWidth - rect.left, 0) + 8;
+  }
+  return {
+    navTop: statusBarHeight,
+    navTotal: statusBarHeight + rowHeight,
+    navGap: gapRight,
+  };
+}
+
+/** 离开对局前的确认（原生 modal，不依赖自绘遮罩） */
+function confirmLeave() {
+  return new Promise(resolve => {
+    wx.showModal({
+      title: '退出对局',
+      content: '对局尚未结束，退出将判负。确定离开？',
+      confirmText: '离开',
+      cancelText: '继续打',
+      success: r => resolve(!!r.confirm),
+      fail: () => resolve(false),
+    });
+  });
+}
 
 Page({
   data: {
@@ -67,21 +121,35 @@ Page({
     myStatus: '',
     /** 音效开关（顶栏小按钮） */
     soundOn: true,
+    /** 自定义导航栏尺寸（px，onLoad 按胶囊位置算） */
+    navTop: 20,
+    navTotal: 64,
+    navGap: 100,
   },
 
   onLoad(query) {
     const mode = query && query.mode === 'local' ? 'local' : 'online';
-    this.setData({
-      mode: mode,
-      tableId: Number((query && query.tableId) || 0),
-      slot: (query && query.slot) || 'p1',
-      soundOn: sfx.isEnabled(),
-    });
+    this.setData(
+      Object.assign(
+        {
+          mode: mode,
+          tableId: Number((query && query.tableId) || 0),
+          slot: (query && query.slot) || 'p1',
+          soundOn: sfx.isEnabled(),
+        },
+        computeNavMetrics(),
+      ),
+    );
     this._unsubs = [];
     this._timers = {};
+    this._logSeq = 0;
     // 对局里用到的音效提前建好实例，避免第一次出牌有明显延迟
     sfx.warmup(['play', 'tap', 'hitLight', 'hitHeavy', 'armorLight', 'qi', 'heal', 'strategy', 'ultimate', 'turn']);
     sfx.startBgm();
+    // 盯着牌面看的时候不该息屏（等对手出牌可能十几秒）
+    if (typeof wx.setKeepScreenOn === 'function') {
+      wx.setKeepScreenOn({ keepScreenOn: true, fail: () => {} });
+    }
     if (mode === 'local') this.initLocal();
     else this.initOnline();
   },
@@ -104,8 +172,32 @@ Page({
       this.local.destroy();
       this.local = null;
     }
-    // 离开对局就停音乐；音效实例留着，下次进对局直接复用
+    // 离开对局：解除返回拦截、恢复自动息屏、停音乐；音效实例留着，下次进对局直接复用
+    this.setLeaveGuard(false);
+    if (typeof wx.setKeepScreenOn === 'function') {
+      wx.setKeepScreenOn({ keepScreenOn: false, fail: () => {} });
+    }
     sfx.stopBgm();
+  },
+
+  /**
+   * 返回拦截：对局中按返回键/侧滑，原生弹「确定退出？」
+   * 用系统能力而不是自绘弹层——退出手势不经过页面事件，自绘的根本拦不住
+   */
+  setLeaveGuard(on) {
+    const need = !!on;
+    if (this._guardOn === need) return;
+    this._guardOn = need;
+    if (need) {
+      if (typeof wx.enableAlertBeforeUnload === 'function') {
+        wx.enableAlertBeforeUnload({
+          message: '对局尚未结束，退出将判负',
+          fail: () => {},
+        });
+      }
+    } else if (typeof wx.disableAlertBeforeUnload === 'function') {
+      wx.disableAlertBeforeUnload({ fail: () => {} });
+    }
   },
 
   // ================= 联机模式 =================
@@ -143,6 +235,7 @@ Page({
         if (!data) return;
         this.pushLog(`伤害结算：${data.damage || 0}`);
         sfx.play('hitHeavy');
+        haptic.heavy();
       }),
     );
     this._unsubs.push(
@@ -164,6 +257,7 @@ Page({
         this.setData({ gameOver: true, winnerText: draw ? '平局' : win ? '胜利' : '失败' });
         sfx.play(battleSfx.forOutcome(draw ? 'draw' : win ? 'win' : 'lose'));
         this.playOverlay(draw ? 'draw' : win ? 'win' : 'lose');
+        haptic.heavy();
       }),
     );
     this._unsubs.push(socket.on('eventGameSettlement', data => this.applySettlement(data)));
@@ -245,6 +339,7 @@ Page({
           const win = !!data && data.winner === 0;
           this.setData({ gameOver: true, winnerText: draw ? '平局' : win ? '胜利' : '失败' });
           this.playOverlay(draw ? 'draw' : win ? 'win' : 'lose');
+          haptic.heavy();
         },
         onEventGameSettlement: data => this.applySettlement(data),
         onEventRoomReset: () => this.resetLocalView({ keepLog: false }),
@@ -293,7 +388,10 @@ Page({
         categoryText: CATEGORY_TEXT[c.category] || c.category,
         playable: !state.gameOver && (state.activePid === myPid || state.defensePid === myPid),
       })),
-      logs: (state.logs || []).slice(-4).reverse(),
+      logs: (state.logs || [])
+        .slice(-4)
+        .reverse()
+        .map((text, i) => ({ id: 's' + i, text: text })),
       deskCards: roundChanged ? [] : this.data.deskCards,
       selectedUid:
         this.data.selectedUid && ((you && you.handCards) || []).some(c => c.uid === this.data.selectedUid)
@@ -304,8 +402,14 @@ Page({
     });
 
     // 轮到我方：一声轻提示（只在 false → true 的瞬间响）
-    if (myTurn && this._lastMyTurn === false) sfx.play('turn');
+    if (myTurn && this._lastMyTurn === false) {
+      sfx.play('turn');
+      haptic.light();
+    }
     this._lastMyTurn = myTurn;
+
+    // 对局进行中才拦返回；结算后与开局前放行
+    this.setLeaveGuard(!!state.started && !state.gameOver);
 
     // 新获得锦囊时提示一次（打出智者牌、或被孙尚香偷取）
     let markCount = 0;
@@ -332,7 +436,10 @@ Page({
   },
 
   pushLog(text) {
-    const logs = [text].concat(this.data.logs).slice(0, 4);
+    if (!text) return;
+    this._logSeq = (this._logSeq || 0) + 1;
+    // 用自增 id 做 wx:key：日志里「伤害结算：3」可能连出两条，用文本当 key 会撞
+    const logs = [{ id: 'l' + this._logSeq, text: text }].concat(this.data.logs).slice(0, 4);
     this.setData({ logs });
   },
 
@@ -368,6 +475,8 @@ Page({
   /** 播放胜负过场，结束后自动弹出结算面板 */
   playOverlay(kind) {
     clearTimeout(this._timers.overlay);
+    // 已经分出胜负，别再拦返回（单机模式的 gameOver 事件不伴随 roomState，必须在这里解）
+    this.setLeaveGuard(false);
     this.setData({ overlay: kind, settleVisible: false, pouchPanel: { visible: false } });
     this._timers.overlay = setTimeout(() => {
       this.setData({ settleVisible: true });
@@ -408,7 +517,8 @@ Page({
   // ================= 操作 =================
 
   toast(title) {
-    wx.showToast({ title: title || '操作失败', icon: 'none' });
+    // 短文案 toast、长文案 modal：hint.js 的排错指引有 40~70 字，toast 会截半句
+    tip.tip(title || '操作失败');
   },
 
   /** 阻止弹层内部点击冒泡到遮罩 */
@@ -659,7 +769,18 @@ Page({
     wx.navigateBack({ delta: 1 });
   },
 
+  /** 顶栏「‹」与「离开」按钮：对局中先问一句 */
   async onLeave() {
+    if (this.data.started && !this.data.gameOver) {
+      const ok = await confirmLeave();
+      if (!ok) return;
+    }
+    // 用户已确认，先撤掉系统拦截，否则 navigateBack 会再弹一次
+    this.setLeaveGuard(false);
+    await this.doLeave();
+  },
+
+  async doLeave() {
     if (this.data.mode === 'local') {
       wx.navigateBack({ delta: 1 });
       return;
@@ -670,5 +791,14 @@ Page({
       /* 忽略 */
     }
     wx.navigateBack({ delta: 1 });
+  },
+
+  /** 分享：带本局结果，好友点进来是干净的大厅而不是半场对局 */
+  onShareAppMessage() {
+    const settle = this.data.settle;
+    const title = settle
+      ? `${settle.title}！${settle.myScore} : ${settle.oppScore}，${settle.rounds} 回合结束 —— 三国卡牌对战`
+      : '三国卡牌对战 · 1V1 卡牌对决，来打一局';
+    return { title: title, path: '/pages/index/index' };
   },
 });

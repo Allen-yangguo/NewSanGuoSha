@@ -12,6 +12,12 @@ Page({
     this.load();
   },
 
+  /** 原生下拉刷新：排行榜是实时变动的，手势比找「刷新」按钮自然 */
+  async onPullDownRefresh() {
+    await this.load();
+    if (typeof wx.stopPullDownRefresh === 'function') wx.stopPullDownRefresh();
+  },
+
   async load() {
     this.setData({ loading: true, error: '' });
     try {

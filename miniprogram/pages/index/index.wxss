@@ -64,6 +64,20 @@
   font-size: 30rpx;
   color: var(--text);
   margin-right: 12rpx;
+  max-width: 200rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 昵称可截断，右侧三个按钮不许被压扁 */
+.user-bar .row {
+  min-width: 0;
+}
+
+.user-bar .btn {
+  flex: none;
+  margin-left: 12rpx;
 }
 
 .tag {
