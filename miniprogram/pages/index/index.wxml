@@ -4,6 +4,15 @@
     <text class="subtitle">吞食天地 · 1V1 卡牌对决</text>
   </view>
 
+  <!-- 单机不依赖服务端，断网/未登录也能玩 -->
+  <view class="panel entry" bindtap="onSingle">
+    <view class="entry-main">
+      <text class="entry-title">单机对战</text>
+      <text class="entry-desc">人机 1V1 · 不联网也能玩</text>
+    </view>
+    <text class="entry-arrow">›</text>
+  </view>
+
   <block wx:if="{{loading}}">
     <view class="empty">正在连接服务器…</view>
   </block>

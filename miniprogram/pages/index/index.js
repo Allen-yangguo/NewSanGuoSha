@@ -157,6 +157,11 @@ Page({
     this.applyServerChange();
   },
 
+  /** 单机：不进服务端，直接开本地引擎 */
+  onSingle() {
+    wx.navigateTo({ url: '/pages/battle/battle?mode=local' });
+  },
+
   onRefresh() {
     this.refreshTables();
     wx.showToast({ title: '已刷新', icon: 'none' });
