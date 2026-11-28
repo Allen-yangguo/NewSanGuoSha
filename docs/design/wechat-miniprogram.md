@@ -168,7 +168,8 @@ miniprogram/
 │   ├── game-card/  player-panel/  played-zone/
 │   ├── entry/  lobby/  auth/
 │   └── victory/  defeat/  guide/  music-btn/
-├── utils/                   # wx-socket、音效、存储、格式化
+├── utils/                   # wx-socket、音效（sfx.js / battle-sfx.js）、存储、格式化
+├── assets/audio/            # 18 个音效 + 24s 循环 BGM（gen-audio.js 生成，约 282 KB）
 └── package.json             # npm 构建 core 依赖
 ```
 
@@ -176,8 +177,8 @@ miniprogram/
 
 | 内容 | 预估 | 策略 |
 |---|---|---|
-| 业务代码 + core + npm 产物 | ~500 KB | 直接打包 |
-| 音效（13 个，含 bgm 1.2 MB） | 0 | 走 CDN，用 `wx.createInnerAudioContext` 播远端 https 地址 |
+| 业务代码 + core + npm 产物 | ~400 KB | 直接打包 |
+| 音效 + BGM（18 + 1 段，程序化合成） | ~282 KB | 直接打进主包（`miniprogram/assets/audio/`，`npm run gen:audio` 生成） |
 | 图片 | ~0 | 图标用 WXSS 绘制或 base64（<10 KB 的才内联） |
 
 ---
@@ -189,7 +190,7 @@ miniprogram/
 | 卡牌视觉 | CSS 渐变 / 阴影 / 伪元素 | WXSS 基本都支持，渐变 OK |
 | 胜利/失败过场 | 内联 SVG path 形变 | 关键 2 个改 canvas 动画，其次降级为图片位移+缩放 |
 | 绝杀闪光 | `radial-gradient` 叠加 | WXSS 支持径向渐变 |
-| 音效自动播放 | 手势解锁 AudioContext | `createInnerAudioContext`，首帧需用户点击后播放 |
+| 音效 | Web Audio 实时合成 + mp3 双路 | `wx.createInnerAudioContext` 播包内 mp3，每类一个实例、按类型节流 |
 | 手牌操作 | 横向滚动 + 拖拽出牌 | `scroll-view` + 触摸事件；**拖拽改为「点选→确认」**，命中率更高也更稳 |
 | 安全区 | `env(safe-area-inset-*)` | 同 API，注意 rpx 换算 |
 | 屏幕方向 | 响应式 | **建议锁竖屏**，卡片纵列排布，省一套布局 |
@@ -232,7 +233,7 @@ miniprogram/
 | 3 | 首发形态 | 体验版内测 / 直接正式提审 | **先体验版** |
 | 4 | 登录策略 | 仅微信 / 微信 + 手机号 / 保留游客 | **微信 + 游客**（游客可升级） |
 | 5 | MVP 是否含联机 | 先单机 / 单机 + 联机 | **含联机**，否则丢掉核心玩法 |
-| 6 | 音效资源 | CDN 托管 / 压进分包 | **CDN**（需备案域名） |
+| 6 | 音效资源 | CDN 托管 / 程序化合成压进主包 | **已落地：合成套装打进主包**（282 KB，免域名、免备案、离线可玩） |
 
 ---
 
@@ -251,9 +252,30 @@ miniprogram/
 | token 传输 | ✅ | 小程序端改为 `Authorization: Bearer` header，不再拼在 URL；服务端 header/query 双兼容 |
 | 对局界面（完整版） | ✅ M3 | 锦囊三选一弹层（缺/残/急按血量与阶段解锁）、桌面出牌区、魅惑/伤害效果飘字、胜负过场（胜/败/和 + 光晕 + 金片）、结算面板（双方总分 + 六项明细 + 再来一局）；展示逻辑抽到 `miniprogram/utils/battle-view.js`，配 74 项单测 |
 | 引擎复用（单机） | ✅ M2 | `npm run sync:core` 用 esbuild 把 core + localEngine 打成 `miniprogram/core/localEngine.js`（约 100 KB，target es2017）；大厅「单机对战」直接跑本地引擎，断网可玩；`npm run test:local` 无头跑完整一局人机 |
+| 音效系统 | ✅ | `scripts/mp/gen-audio.js` 程序化合成 18 个音效 + 24s 循环 BGM（纯 Node + ffmpeg，产物入库）；`miniprogram/utils/sfx.js` 负责播放/节流/静音/BGM 生命周期；`utils/battle-sfx.js` 让联机事件与引擎的 `sfxForCard` 同口径；大厅与对局页各有开关；`npm run test:wxsfx` 22 项 |
 | 体验版上传 | ⏳ | 需要 AppID 与开发者工具 |
 
-### 12.1 联机地址的三种形态
+### 12.1 音效：为什么没有沿用 Web 端那套 mp3
+
+Web 端的 15 个 mp3 + bgm.wav 共 2.8 MB，超过主包 2 MB 上限；走 CDN 又要备案域名 + 配 downloadFile 白名单（内测阶段纯属给自己加门槛）。而小程序音效全是 0.2~2 s 的点音，**重新合成一份更小的**比搬运更划算：
+
+| 方案 | 体积 | 前置条件 | 离线单机 | 结论 |
+|---|---|---|---|---|
+| 搬运 Web mp3 进主包 | 2.8 MB | 无 | ✅ | ❌ 超限 |
+| 走 CDN | 0 | 备案域名 + 白名单 | ❌ | ❌ 内测期不划算 |
+| 压进分包 | ~700 KB | 分包异步加载，播放前可能未下载 | 部分 | ⚠️ 音画不同步 |
+| **程序化合成压主包** | **282 KB** | 无 | ✅ | ✅ 采用 |
+
+音色按三国题材重做，不是 Web 那套的降采样：古筝拨弦用 Karplus-Strong 延迟线、编钟用非谐和泛音簇、甲片撞击用高频簇 + 瞬态、刀风用噪声过扫频带通、战鼓用正弦下滑。生成器固定随机种子，同样代码产出同样字节，方便入库和 review。
+
+运行时要点：
+- **每类一个 `InnerAudioContext`**（懒创建 + `warmup` 预热），同类 50~160 ms 节流——出牌事件与伤害事件几乎同时到，靠节流避免叠音爆音
+- 包内路径失败先换相对路径重试一次，再失败标记该音效损坏，不反复重试拖慢对局
+- `setInnerAudioOption({ obeyMuteSwitch: true })`：用户按了静音键就该安静
+- BGM 只在对局页放：`onLoad/onShow` 起，`onHide` 挂起（保留进度），`onUnload` 停；来电中断走 `onAudioInterruptionBegin`
+- 开关分别持久化（`sgsSfx` / `sgsBgm`）
+
+### 12.2 联机地址的三种形态
 
 微信对小程序网络有硬性限制：域名必须 https/wss 且已 ICP 备案，不能填 IP 或 localhost；但**局域网 IP 自基础库 2.4.0 起被豁免**。据此确定三档：
 

@@ -47,6 +47,9 @@ jobs:
       - name: 小程序服务器地址解析（9 项）
         run: npm run test:wxconfig
 
+      - name: 小程序音效素材 + 事件映射 + 播放运行时（22 项）
+        run: npm run test:wxsfx
+
       - name: 单机引擎打包 + 人机对局（esbuild + 无头跑一局）
         run: npm run test:local
 

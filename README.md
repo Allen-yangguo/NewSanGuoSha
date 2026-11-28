@@ -459,6 +459,11 @@ PORT=10000 NODE_ENV=development ADMIN_TOKEN=admin123 npm run start:server
 | `test/wx-config.js` | 服务器地址解析单测（局域网/域名/协议自适应） |
 | `test/local-engine-headless.js` | 单机无头对局（不依赖手机，跑完整一局人机） |
 | `miniprogram/utils/battle-view.js` | 对局页的纯展示逻辑（锦囊分组、结算视图、桌面牌），无 wx 依赖 |
+| `miniprogram/utils/sfx.js` | 音效/音乐播放（`InnerAudioContext`、按类节流、静音开关、BGM 生命周期） |
+| `miniprogram/utils/battle-sfx.js` | 联机事件 → 音效名映射，口径与引擎 `sfxForCard` 一致 |
+| `miniprogram/assets/audio/` | 18 个音效 + 24s 循环 BGM（约 282 KB，`npm run gen:audio` 生成后入库） |
+| `scripts/mp/gen-audio.js` | 音效合成器：Karplus-Strong 拨弦 / 编钟泛音 / 甲片金属 / 刀风噪声，纯 Node + ffmpeg |
+| `test/wx-sfx.js` | 音效层测试（素材完整性 + 映射一致性 + 播放/静音/降级/BGM，22 项） |
 | `test/battle-view.js` | 展示逻辑单测 + 真实引擎产出字段校验（14 项） |
 | `test/battle-page-sim.js` | 伪小程序运行时跑页面全流程（开局→锦囊→出牌→结算→再来一局，31 项） |
 | `test/battle-page-online.js` | 联机模式操作 → 事件名/载荷契约（29 项） |
@@ -469,7 +474,7 @@ PORT=10000 NODE_ENV=development ADMIN_TOKEN=admin123 npm run start:server
 
 ```bash
 npm run start:server                 # 起服务端（默认监听 0.0.0.0:3000）
-npm run test:wx                      # 地址解析单测 + 通道冒烟（自动起 3199 端口）
+npm run test:wx                      # 地址解析 + 音效层 + 通道冒烟（自动起 3199 端口）
 # 微信开发者工具导入仓库根目录 → 勾选「不校验合法域名」→ 编译
 ```
 
@@ -503,8 +508,24 @@ npm run test:local   # 打包 + 无头跑完整一局人机，验证规则与 AI
 
 - 入口在大厅顶部「单机对战」，**断网、未登录、服务端没起都能玩**
 - 与 Web 端同一套引擎：武将/防具/补气/补血/兵法/绝杀/阵法/魅惑/智者，AI 对手、防御响应、紧急救血、绝杀急救全都在
-- 打包时把 `client/src/audio/SoundManager` 换成桩，播放请求转给 `wx.__sgsSfx`（音效资源 2.8 MB，超过主包限制，后续走 CDN）
+- 打包时把 `client/src/audio/SoundManager` 换成桩，播放请求转给 `wx.__sgsSfx`，再由 `miniprogram/utils/sfx.js` 播放包内 mp3
 - 产物已 gitignore；改完引擎记得重新 `npm run sync:core`，否则小程序里还是旧逻辑
+
+### 音效（不走 CDN，直接打进主包）
+
+Web 端那套 mp3 共 2.8 MB，超主包上限；走 CDN 又要备案域名 + 配 downloadFile 白名单。小程序这边改成**程序化合成**一份更小的：
+
+```bash
+npm run gen:audio    # 合成 18 个音效 + 24s 循环 BGM → miniprogram/assets/audio/（需本机 ffmpeg）
+npm run test:wxsfx   # 素材清单 / 事件映射 / 播放运行时（22 项）
+```
+
+- 合计 **282 KB**（单个音效 1~19 KB，BGM 146 KB），全部打进主包：**不占合法域名、不用备案、单机断网也有声**
+- 音色按题材重做：古筝拨弦（Karplus-Strong）、编钟泛音簇、甲片撞击、刀风扫频噪声、战鼓下滑正弦；固定随机种子，同样代码产出同样字节
+- 播放走 `wx.createInnerAudioContext`，每类一个实例 + `warmup` 预热，同类 50~160 ms 节流（出牌与伤害事件几乎同时到，防叠音）
+- 包内路径解析失败会自动换相对路径重试一次；仍失败标记该音效损坏，不拖慢对局
+- `obeyMuteSwitch: true` 跟随系统静音键；BGM 只在对局页放，切后台挂起、回来续播、离开即停
+- 大厅与对局页顶栏都有开关，分别持久化（`sgsSfx` / `sgsBgm`）
 
 ### 对局界面（单机与联机共用同一套）
 

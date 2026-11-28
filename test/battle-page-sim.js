@@ -114,15 +114,25 @@ function check(name, cond, extra) {
     !page.data.pouchGroups[0].marks.some(m => m.pouch === 'que'), page.data.pouchGroups);
 
   console.log('\n=== 3. 出牌 → 桌面区 ===');
+  // 首发手牌是随机抽的，可能一张武将都没有；从牌库补一张，避免偶发失败
+  if (!page.data.handCards.some(c => c.category === 'general')) {
+    const deck = eng.state.deck || [];
+    const idx = deck.findIndex(c => c.def && c.def.category === 'general');
+    if (idx >= 0) {
+      p0.hand.push(deck.splice(idx, 1)[0]);
+      page.local.pushState();
+    }
+  }
   const attackCard = page.data.handCards.filter(c => c.category === 'general')[0];
   if (attackCard) {
     page.onSelectCard({ currentTarget: { dataset: { uid: attackCard.uid } } });
     check('选中卡片', page.data.selectedUid === attackCard.uid);
     await page.onPlay();
     await sleep(120);
-    check('桌面区出现该牌', page.data.deskCards.some(c => c.name === attackCard.name),
-      page.data.deskCards.map(c => c.name));
-    const mineCard = page.data.deskCards.filter(c => c.name === attackCard.name)[0];
+    // 对手可能先打出同名牌（如「士兵」），所以必须按归属筛
+    check('桌面区出现该牌', page.data.deskCards.some(c => c.name === attackCard.name && c.mine === true),
+      page.data.deskCards.map(c => c.name + '/' + c.who));
+    const mineCard = page.data.deskCards.filter(c => c.name === attackCard.name && c.mine === true).pop();
     check('该牌归属为「我」', !!mineCard && mineCard.mine === true && mineCard.who === '我', mineCard);
   } else {
     check('手牌中存在武将牌（出牌用例）', false, page.data.handCards.map(c => c.category));
