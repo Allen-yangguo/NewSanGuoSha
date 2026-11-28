@@ -288,7 +288,18 @@ async function main() {
       check('打出的是同一张牌', evt?.card?.name === playable.name, { played: playable.name, event: evt?.card?.name });
     }
 
-    console.log('\n=== 6. 断线重连 ===');
+    console.log('\n=== 6. 锦囊事件通道 ===');
+    // 页面按 you.pouches 渲染锦囊标记，字段缺失会直接白屏
+    check('roomState 带 pouches 数组', Array.isArray(actorState?.you?.pouches), actorState?.you?.pouches);
+    try {
+      const noPouch = await actor.emit('usePouch', { strategistId: 'zhuge', pouch: 'que', choice: 'bagua' });
+      // 没有锦囊标记时应返回业务错误；能收到 ack 即说明事件在 WS 通道被路由
+      check('usePouch 经 WS 通道被路由（返回业务错误）', !!noPouch && noPouch.ok === false, noPouch);
+    } catch (e) {
+      check('usePouch 经 WS 通道被路由（返回业务错误）', false, e.message);
+    }
+
+    console.log('\n=== 7. 断线重连 ===');
     await ca.close();
     const ca2 = new WxClient(a1.token);
     await ca2.connect();

@@ -19,7 +19,9 @@
     "test:wxconfig": "node test/wx-config.js",
     "lan": "node scripts/lan-info.js",
     "start:lan": "node scripts/lan-info.js && ts-node server/server.ts",
-    "test:local": "npm run sync:core && node test/local-engine-headless.js"
+    "test:local": "npm run sync:core && node test/local-engine-headless.js",
+    "test:view": "npm run sync:core && node test/battle-view.js",
+    "test:page": "npm run sync:core && node test/battle-page-sim.js && node test/battle-page-online.js"
   },
   "devDependencies": {
     "@types/ws": "^8.18.2",

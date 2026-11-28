@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 状态 | **已评审通过 · M1 联机 + M2 单机均已实现（v0.3）** |
+| 状态 | **已评审通过 · M1 联机 + M2 单机 + M3 完整对局界面（v0.4）** |
 | 分支 | `feat/wechat-miniprogram` |
 | 基线 | `main@d7f3bc7`（V6.2） |
 | 日期 | 2026-11-28 |
@@ -249,6 +249,7 @@ miniprogram/
 | 服务器地址运行时可切 | ✅ | `miniprogram/utils/config.js` 读 storage，大厅底部可改地址；`http/https/ws/wss` 与局域网 IP 自动识别；`npm run lan` 打印本机局域网地址 |
 | 联机地址适配 | ✅ | 内测走局域网 IP（微信官方豁免，无需备案、无需开调试）；线上填已备案域名自动切 wss |
 | token 传输 | ✅ | 小程序端改为 `Authorization: Bearer` header，不再拼在 URL；服务端 header/query 双兼容 |
+| 对局界面（完整版） | ✅ M3 | 锦囊三选一弹层（缺/残/急按血量与阶段解锁）、桌面出牌区、魅惑/伤害效果飘字、胜负过场（胜/败/和 + 光晕 + 金片）、结算面板（双方总分 + 六项明细 + 再来一局）；展示逻辑抽到 `miniprogram/utils/battle-view.js`，配 74 项单测 |
 | 引擎复用（单机） | ✅ M2 | `npm run sync:core` 用 esbuild 把 core + localEngine 打成 `miniprogram/core/localEngine.js`（约 100 KB，target es2017）；大厅「单机对战」直接跑本地引擎，断网可玩；`npm run test:local` 无头跑完整一局人机 |
 | 体验版上传 | ⏳ | 需要 AppID 与开发者工具 |
 

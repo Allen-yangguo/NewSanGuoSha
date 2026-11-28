@@ -458,6 +458,10 @@ PORT=10000 NODE_ENV=development ADMIN_TOKEN=admin123 npm run start:server
 | `test/wx-ws-smoke.js` | 小程序通道端到端冒烟（登录 → 入座 → 开局 → 出牌 → 重连） |
 | `test/wx-config.js` | 服务器地址解析单测（局域网/域名/协议自适应） |
 | `test/local-engine-headless.js` | 单机无头对局（不依赖手机，跑完整一局人机） |
+| `miniprogram/utils/battle-view.js` | 对局页的纯展示逻辑（锦囊分组、结算视图、桌面牌），无 wx 依赖 |
+| `test/battle-view.js` | 展示逻辑单测 + 真实引擎产出字段校验（14 项） |
+| `test/battle-page-sim.js` | 伪小程序运行时跑页面全流程（开局→锦囊→出牌→结算→再来一局，31 项） |
+| `test/battle-page-online.js` | 联机模式操作 → 事件名/载荷契约（29 项） |
 | `miniprogram/core/` | 单机引擎产物（`npm run sync:core` 生成，已 gitignore） |
 | `docs/design/wechat-miniprogram.md` | 设计方案与合规前置说明 |
 
@@ -501,6 +505,23 @@ npm run test:local   # 打包 + 无头跑完整一局人机，验证规则与 AI
 - 与 Web 端同一套引擎：武将/防具/补气/补血/兵法/绝杀/阵法/魅惑/智者，AI 对手、防御响应、紧急救血、绝杀急救全都在
 - 打包时把 `client/src/audio/SoundManager` 换成桩，播放请求转给 `wx.__sgsSfx`（音效资源 2.8 MB，超过主包限制，后续走 CDN）
 - 产物已 gitignore；改完引擎记得重新 `npm run sync:core`，否则小程序里还是旧逻辑
+
+### 对局界面（单机与联机共用同一套）
+
+| 区域 | 内容 |
+|---|---|
+| 双方面板 | 血量/上限、气量、兵法层数、鱼鳞剩余回合；我方另有缺血/残血/龟背/补气已用等徽标 |
+| 桌面出牌区 | 本回合双方打出的牌按顺序排开（名称 / 类别 / 最终攻击力），回合结束自动清空 |
+| 智者锦囊 | 缺 / 残 / 急按持有情况显示，**可用的高亮脉冲**；点开列出候选牌（诸葛亮·缺锦囊为八卦阵 / 龟背阵 / 奇门遁甲三选一），选中即入手牌、标记消失 |
+| 魅惑反馈 | 貂蝉、小乔、大乔、孙尚香均为出牌即结算，结果以飘字 + 战报呈现 |
+| 操作条 | 补气 / 大补气 / 锦囊 / 结束行动；防御、救血、绝杀急救各自出现独立按钮组 |
+| 效果飘字 | 按类型着色（伤害红、治疗绿、气蓝、魅惑粉、绝杀橙、反弹紫），1.6s 淡出 |
+| 胜负过场 | 「胜 / 败 / 和」大字 + 光晕扩散 + 金片飘落，1.5s 后揭晓结算面板 |
+| 结算面板 | 双方总分、六项明细（战斗分 / 首杀 / 胜利 +50 / 速胜 / 血量 / 失败 -20）、回合数，可直接「再来一局」或回大厅 |
+
+锦囊可用条件：缺锦囊需血量 = 2 或 1，残锦囊需血量 = 1，急锦囊只在击杀急救结算阶段可用（此时「用急锦囊」按钮直接出现）。
+
+联机操作与 Web 端完全对齐：`playCard`、`useBonus`、`readyNextTurn`、`confirmDefend`、`giveUpEmergencyHeal`、`useUltimatePouch` + `settleUltimateSave`、`usePouch`、`prepareNextRound`。
 
 登录接口：`POST /api/wx/login { code }`，返回与手机号登录同一套 JWT，战绩互通。
 

@@ -50,6 +50,12 @@ jobs:
       - name: 单机引擎打包 + 人机对局（esbuild + 无头跑一局）
         run: npm run test:local
 
+      - name: 对局页视图逻辑（锦囊分组 / 结算 / 桌面牌，14 项）
+        run: npm run test:view
+
+      - name: 对局页运行时流程 + 联机操作契约（60 项断言）
+        run: npm run test:page
+
       - name: 安装前端依赖
         run: npm ci
         working-directory: client
