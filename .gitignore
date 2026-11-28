@@ -31,3 +31,8 @@ data/
 
 # 小程序构建产物（由 npm run sync:core 生成）
 miniprogram/core/
+
+# 小程序上传密钥（敏感，绝不入库）
+scripts/mp/private.key
+scripts/mp/.env
+mp-preview-qrcode.png

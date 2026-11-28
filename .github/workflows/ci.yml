@@ -44,6 +44,9 @@ jobs:
       - name: v4.3 机制回归（73 项）
         run: npm run test:v43
 
+      - name: 小程序上传前静态自检（路径 / 事件 / 页面完整性，89 项）
+        run: npm run test:mpstatic
+
       - name: 小程序服务器地址解析（9 项）
         run: npm run test:wxconfig
 
