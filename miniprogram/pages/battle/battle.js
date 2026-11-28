@@ -8,6 +8,8 @@
  */
 const socket = require('../../utils/socket');
 const storage = require('../../utils/storage');
+const sfx = require('../../utils/sfx');
+const battleSfx = require('../../utils/battle-sfx');
 
 const view = require('../../utils/battle-view');
 
@@ -63,6 +65,8 @@ Page({
     myLayers: 0,
     oppLayers: 0,
     myStatus: '',
+    /** 音效开关（顶栏小按钮） */
+    soundOn: true,
   },
 
   onLoad(query) {
@@ -71,11 +75,23 @@ Page({
       mode: mode,
       tableId: Number((query && query.tableId) || 0),
       slot: (query && query.slot) || 'p1',
+      soundOn: sfx.isEnabled(),
     });
     this._unsubs = [];
     this._timers = {};
+    // 对局里用到的音效提前建好实例，避免第一次出牌有明显延迟
+    sfx.warmup(['play', 'tap', 'hitLight', 'hitHeavy', 'armorLight', 'qi', 'heal', 'strategy', 'ultimate', 'turn']);
+    sfx.startBgm();
     if (mode === 'local') this.initLocal();
     else this.initOnline();
+  },
+
+  onShow() {
+    sfx.resumeBgm();
+  },
+
+  onHide() {
+    sfx.suspendBgm();
   },
 
   onUnload() {
@@ -83,10 +99,13 @@ Page({
     if (this.data.mode === 'online') socket.onStatusChange = null;
     Object.keys(this._timers || {}).forEach(k => clearTimeout(this._timers[k]));
     this._timers = {};
+    clearTimeout(this._hitTimer);
     if (this.local) {
       this.local.destroy();
       this.local = null;
     }
+    // 离开对局就停音乐；音效实例留着，下次进对局直接复用
+    sfx.stopBgm();
   },
 
   // ================= 联机模式 =================
@@ -103,18 +122,32 @@ Page({
       socket.on('eventGameStart', data => {
         const firstIsMe = !!data && !!this.data.you && data.firstPlayerPid === this.data.you.pid;
         this.pushLog(`对局开始，先手：${firstIsMe ? '你' : '对手'}`);
+        sfx.play('deal');
       }),
     );
     this._unsubs.push(
       socket.on('eventPlayCard', data => {
         if (!data) return;
         this.addDeskCard(data.actorPid, data.card, data.attackPower);
+        // 引擎在服务端，音效只能在这里按事件补；口径与 localEngine.sfxForCard 一致
+        sfx.play(battleSfx.forCategory(data.card && data.card.category));
+        const hit = battleSfx.delayedHitOf(data.result);
+        if (hit) {
+          clearTimeout(this._hitTimer);
+          this._hitTimer = setTimeout(() => sfx.play(hit.type), hit.delay);
+        }
       }),
     );
     this._unsubs.push(
       socket.on('eventDamage', data => {
         if (!data) return;
         this.pushLog(`伤害结算：${data.damage || 0}`);
+        sfx.play('hitHeavy');
+      }),
+    );
+    this._unsubs.push(
+      socket.on('eventBuffChange', data => {
+        if (data) sfx.play(battleSfx.forBuff(data.type));
       }),
     );
     this._unsubs.push(
@@ -129,6 +162,7 @@ Page({
         const draw = data.winner === null || data.winner === undefined;
         const win = !draw && data.winner === myPid;
         this.setData({ gameOver: true, winnerText: draw ? '平局' : win ? '胜利' : '失败' });
+        sfx.play(battleSfx.forOutcome(draw ? 'draw' : win ? 'win' : 'lose'));
         this.playOverlay(draw ? 'draw' : win ? 'win' : 'lose');
       }),
     );
@@ -185,6 +219,7 @@ Page({
         onEventGameStart: data => {
           const firstIsMe = !!data && data.firstPlayerPid === 0;
           this.pushLog(`对局开始，先手：${firstIsMe ? '你' : '对手'}`);
+          sfx.play('deal');
         },
         onEventPlayCard: data => {
           if (!data) return;
@@ -268,6 +303,10 @@ Page({
       'pouchPanel.visible': this.data.pouchPanel.visible ? hasUsablePouch(pouchGroups) : false,
     });
 
+    // 轮到我方：一声轻提示（只在 false → true 的瞬间响）
+    if (myTurn && this._lastMyTurn === false) sfx.play('turn');
+    this._lastMyTurn = myTurn;
+
     // 新获得锦囊时提示一次（打出智者牌、或被孙尚香偷取）
     let markCount = 0;
     for (let i = 0; i < pouchGroups.length; i++) markCount += pouchGroups[i].marks.length;
@@ -350,6 +389,7 @@ Page({
   resetLocalView(opts) {
     const keepLog = !!(opts && opts.keepLog);
     this._lastMarkCount = undefined;
+    this._lastMyTurn = undefined;
     this.setData({
       gameOver: false,
       winnerText: '',
@@ -386,7 +426,15 @@ Page({
 
   onSelectCard(e) {
     const uid = e.currentTarget.dataset.uid;
+    sfx.play('tap');
     this.setData({ selectedUid: this.data.selectedUid === uid ? '' : uid });
+  },
+
+  /** 顶栏音效开关：关掉即时生效，无需退出对局 */
+  onToggleSound() {
+    const on = sfx.toggleSfx();
+    this.setData({ soundOn: on });
+    if (on) sfx.play('tap');
   },
 
   async onPlay() {

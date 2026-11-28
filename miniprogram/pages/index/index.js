@@ -1,6 +1,7 @@
 const auth = require('../../utils/auth');
 const socket = require('../../utils/socket');
 const cfg = require('../../utils/config');
+const sfx = require('../../utils/sfx');
 
 Page({
   data: {
@@ -12,10 +13,13 @@ Page({
     sitting: false,
     serverLabel: '',
     serverTip: '',
+    sfxOn: true,
+    bgmOn: true,
   },
 
   onLoad() {
     this._unsubs = [];
+    this.setData({ sfxOn: sfx.isEnabled(), bgmOn: sfx.isBgmOn() });
     this._unsubs.push(socket.on('tableList', list => this.setData({ tables: this.decorate(list) })));
     this._unsubs.push(
       socket.on('tableUpdate', summary => {
@@ -155,6 +159,20 @@ Page({
   onResetServer() {
     cfg.resetHost();
     this.applyServerChange();
+  },
+
+  /** 音效开关：打开时立刻响一声做预览 */
+  onToggleSfx() {
+    const on = sfx.toggleSfx();
+    this.setData({ sfxOn: on });
+    if (on) sfx.play('tap');
+  },
+
+  /** 音乐开关：大厅不放 BGM，对局里生效 */
+  onToggleBgm() {
+    const on = sfx.toggleBgm();
+    this.setData({ bgmOn: on });
+    wx.showToast({ title: on ? '对局中将播放音乐' : '已关闭音乐', icon: 'none' });
   },
 
   /** 单机：不进服务端，直接开本地引擎 */

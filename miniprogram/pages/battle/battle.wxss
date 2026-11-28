@@ -24,6 +24,23 @@
   color: var(--red);
 }
 
+/* 顶栏音效开关：40rpx 小方块，不挤占版面 */
+.sound {
+  width: 40rpx;
+  height: 40rpx;
+  line-height: 36rpx;
+  text-align: center;
+  font-size: 22rpx;
+  border: 1rpx solid #3b2f20;
+  border-radius: 8rpx;
+  color: var(--text-dim);
+}
+
+.sound.on {
+  color: var(--gold);
+  border-color: var(--gold-dim);
+}
+
 /* ===== 玩家面板 ===== */
 .fighter {
   padding: 16rpx 20rpx;

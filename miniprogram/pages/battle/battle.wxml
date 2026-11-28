@@ -5,6 +5,7 @@
     <text class="deck">牌库 {{deckCount}}</text>
     <text class="conn {{connected ? 'on' : 'off'}}" wx:if="{{mode !== 'local'}}">{{connected ? '已连接' : '重连中'}}</text>
     <text class="conn on" wx:else>人机对战</text>
+    <text class="sound {{soundOn ? 'on' : 'off'}}" catchtap="onToggleSound">{{soundOn ? '音' : '静'}}</text>
   </view>
 
   <!-- 对手 -->

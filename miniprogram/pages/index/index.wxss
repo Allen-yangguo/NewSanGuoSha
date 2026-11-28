@@ -221,3 +221,26 @@
   line-height: 1.5;
 }
 
+
+/* ===== 声音开关 ===== */
+.sound-bar {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  padding: 24rpx 0 28rpx;
+}
+
+.sound-chip {
+  margin: 0 10rpx;
+  padding: 8rpx 24rpx;
+  font-size: 22rpx;
+  color: var(--text-dim);
+  border: 1rpx solid #3b2f20;
+  border-radius: 999rpx;
+}
+
+.sound-chip.on {
+  color: var(--gold);
+  border-color: var(--gold-dim);
+  background: rgba(216, 178, 106, 0.08);
+}

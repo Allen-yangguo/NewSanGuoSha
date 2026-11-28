@@ -74,6 +74,12 @@
     <view class="empty" wx:if="{{!tables.length}}">暂无桌位，点右上角刷新试试</view>
   </block>
 
+  <!-- 声音开关：大厅本身不放 BGM，音乐开关在对局里生效 -->
+  <view class="sound-bar">
+    <text class="sound-chip {{sfxOn ? 'on' : ''}}" bindtap="onToggleSfx">音效 {{sfxOn ? '开' : '关'}}</text>
+    <text class="sound-chip {{bgmOn ? 'on' : ''}}" bindtap="onToggleBgm">音乐 {{bgmOn ? '开' : '关'}}</text>
+  </view>
+
   <!-- 内测用：点按改地址，长按恢复默认（本机调试） -->
   <view class="server-bar" bindtap="onServerSettings" bindlongpress="onResetServer">
     <view class="server-row">
